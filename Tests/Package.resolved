@@ -1,5 +1,5 @@
 {
-  "originHash" : "46a94e1beaf87f33932c5c1eb13839b63cf87f849f84722ba5e1dd66d5b9690b",
+  "originHash" : "d5c44a3346223b5528f0e5154de339bc26f0a1d396b3dea19f84f27cad8832a2",
   "pins" : [
     {
       "identity" : "ansi",
@@ -43,7 +43,7 @@
       "location" : "https://github.com/swift-dsl/CSS.git",
       "state" : {
         "branch" : "master",
-        "revision" : "75cda8f36782dc30f8aa50d66827bcc2966d86e1"
+        "revision" : "86b4d1f2ba74592f4c074ab7bcea156efb395075"
       }
     },
     {
@@ -52,7 +52,7 @@
       "location" : "https://github.com/swift-lco/Difference.git",
       "state" : {
         "branch" : "master",
-        "revision" : "e1bfbba9d1fbb182083b6a1871d7e3883f3ed091"
+        "revision" : "3dafc3991befeff8fd842df00b210a9911bc84aa"
       }
     },
     {
@@ -61,7 +61,7 @@
       "location" : "https://github.com/swift-dsl/DSL.git",
       "state" : {
         "branch" : "master",
-        "revision" : "a6620d4e06b267e6c51d0668e6d20a3cf5b9f4d4"
+        "revision" : "4d5aee923560685b5650527181182f8d079683b9"
       }
     },
     {
@@ -308,6 +308,15 @@
       }
     },
     {
+      "identity" : "surface",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/swift-lco/Surface.git",
+      "state" : {
+        "branch" : "master",
+        "revision" : "fc72594a9c9ce2b37fdc8757cde9cbbc43cf8690"
+      }
+    },
+    {
       "identity" : "syntax",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/swift-langs/Syntax.git",
@@ -322,7 +331,7 @@
       "location" : "https://github.com/swift-lco/Terminal.git",
       "state" : {
         "branch" : "master",
-        "revision" : "04281d4fac282e9b7ca7498750fd66c2347d695c"
+        "revision" : "70ab15bb1a0dc514c9a81749b0f56837a11b0109"
       }
     },
     {

@@ -25,6 +25,7 @@ let package = Package(
         .package(url: "https://github.com/swift-dsl/JS.git", branch: "master"),
         .package(url: "https://github.com/swift-lco/Path.git", branch: "master"),
         .package(url: "https://github.com/swift-dsl/DSL.git", branch: "master"),
+        .package(url: "https://github.com/swift-lco/Writers.git", branch: "master"),
         .package(path: ".."),
     ],
     targets: [
@@ -33,6 +34,7 @@ let package = Package(
             dependencies: [
                 .product(name: "Constructors", package: "Constructors"),
                 .product(name: "DSL", package: "DSL"),
+                .product(name: "Writers", package: "Writers"),
                 .product(
                     name: "Primitives",
                     package: "Primitives"

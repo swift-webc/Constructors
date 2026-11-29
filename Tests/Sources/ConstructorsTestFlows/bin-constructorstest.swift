@@ -42,6 +42,7 @@ enum ConstructorsFlowSuite:
         staticFileWriter,
         staticEndToEndMaterialization,
         artifactTree,
+        artifactTreeSources,
         siteDeclaration,
     ]
 

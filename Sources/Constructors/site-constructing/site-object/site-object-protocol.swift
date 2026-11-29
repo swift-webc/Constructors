@@ -25,6 +25,10 @@ public protocol SiteObject: Sendable {
 
     static func navigation() -> NavigationStructure
 
+    /// Generated script files (component scripts written next to the
+    /// pages), the script counterpart of `Stylesheet` targets.
+    static var scriptTargets: [ScriptTarget] { get }
+
     static var _pagesType: Any.Type { get }
     static var _stylesheetsType: Any.Type { get }
     static var _snippetsType: Any.Type { get }

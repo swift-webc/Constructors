@@ -6,6 +6,7 @@ extension RenderEngine {
 
         let renderedDocs = try buildPages()
         try buildStyles(documents: renderedDocs)
+        try buildScripts()
 
         if includeSnippets {
             try buildSnippets(snippetID: nil)

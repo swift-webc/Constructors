@@ -77,7 +77,8 @@ public struct SiteRoute:
     /// URL serialization of this logical route.
     ///
     /// This is a derived representation, not the route's authoritative
-    /// identity.
+    /// identity. A route ending in a file (`contact.html`) has no trailing
+    /// slash.
     public var href:
         String
     {
@@ -87,7 +88,7 @@ public struct SiteRoute:
             return "/"
         }
 
-        return
+        let joined =
             "/"
             + segments
                 .map(
@@ -97,7 +98,24 @@ public struct SiteRoute:
                     separator:
                         "/"
                 )
-            + "/"
+
+        return isFile ? joined : joined + "/"
+    }
+
+    /// Whether the route names a file (`…/contact.html`) rather than a
+    /// directory page (`…/contact/`): its last segment is an HTML file name.
+    public var isFile:
+        Bool
+    {
+        segments.last.map { Self.isFileName($0.rawValue) } ?? false
+    }
+
+    /// `contact.html`, `reactiviteit.htm`.
+    public static func isFileName(
+        _ segment: String
+    ) -> Bool {
+        let lowered = segment.lowercased()
+        return lowered.hasSuffix(".html") || lowered.hasSuffix(".htm")
     }
 
     public var description:

@@ -41,6 +41,20 @@ private enum FixtureOrphan: Site.Declaring {
     }
 }
 
+/// File pages: the `.html` URLs an existing site keeps.
+private enum FixtureFiles: Site.Declaring {
+    static let host = "files.example"
+
+    static let home = Site.Page(FixtureFiles.self, path: [], title: "Files")
+    static let contact = Site.Page(FixtureFiles.self, path: ["contact.html"], title: "Contact")
+    static let offer = Site.Page(FixtureFiles.self, path: ["offer"], title: "Offer")
+    static let reactivity = Site.Page(FixtureFiles.self, path: ["offer", "reactivity.html"], title: "Reactivity")
+
+    static var pages: [Site.Page] {
+        [home, contact, offer, reactivity]
+    }
+}
+
 extension ConstructorsFlowSuite {
     static let siteDeclaration =
         TestFlow(
@@ -121,6 +135,32 @@ extension ConstructorsFlowSuite {
                     tree.entries.map { $0.path.rendered(asRootPath: false) },
                     ["index.html", "offer/index.html", "offer/consult/index.html", "assets/css/site.css"],
                     "site.tree.artifacts"
+                )
+            }
+
+            Step(
+                "file pages keep their .html URLs and files"
+            ) {
+                try Expect.equal(FixtureFiles.contact.href, "/contact.html", "site.file.href")
+                try Expect.equal(FixtureFiles.reactivity.href, "/offer/reactivity.html", "site.file.nested-href")
+                try Expect.equal(FixtureFiles.contact.identifier.rawValue, "contact", "site.file.identifier")
+                try Expect.equal(FixtureFiles.reactivity.identifier.rawValue, "offer.reactivity", "site.file.nested-identifier")
+                try Expect.equal(FixtureFiles.offer.href, "/offer/", "site.file.directory-kept")
+
+                let tree = try FixtureFiles.artifactTree { page, _ in
+                    PageRenderOutput(
+                        document: HTMLDocument(
+                            attributes: .empty,
+                            head: [],
+                            body: [HTML.text(page.title)]
+                        )
+                    )
+                }
+
+                try Expect.equal(
+                    tree.entries.map { $0.path.rendered(asRootPath: false) },
+                    ["index.html", "contact.html", "offer/index.html", "offer/reactivity.html", "assets/css/site.css"],
+                    "site.file.artifacts"
                 )
             }
         }

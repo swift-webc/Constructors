@@ -53,6 +53,15 @@ public struct ArtifactPathProfile:
 
         switch key {
         case .document(let route):
+            // a file route is its own document (`contact.html`), not a
+            // directory with an index
+            if route.isFile {
+                return Self.typed(
+                    StandardPath(segments: route.segments.map { PathSegment($0.rawValue) }),
+                    .text(.html)
+                )
+            }
+
             values.set(route.segments.map(\.rawValue), for: Self.route)
             return Self.typed(try document.render(values), .text(.html))
 

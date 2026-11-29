@@ -53,14 +53,29 @@ public extension Site {
             )
         }
 
-        /// `aanbod.consult`; the root page is `index`.
+        /// `aanbod.consult`; the root page is `index`. A file page's
+        /// extension is left out (`contact.html` → `contact`).
         public var identifier: PageIdentifier {
-            .init(rawValue: path.isEmpty ? "index" : path.joined(separator: "."))
+            guard !path.isEmpty else { return .init(rawValue: "index") }
+
+            var segments = path
+            if isFile, let last = segments.last, let dot = last.lastIndex(of: ".") {
+                segments[segments.count - 1] = String(last[..<dot])
+            }
+            return .init(rawValue: segments.joined(separator: "."))
         }
 
-        /// `/aanbod/consult/`.
+        /// `/aanbod/consult/`, or `/contact.html` for a file page.
         public var href: String {
-            path.isEmpty ? "/" : "/" + path.joined(separator: "/") + "/"
+            guard !path.isEmpty else { return "/" }
+            let joined = "/" + path.joined(separator: "/")
+            return isFile ? joined : joined + "/"
+        }
+
+        /// Whether the page is a file (`contact.html`) rather than a
+        /// directory page (`contact/`): what keeps existing `.html` URLs.
+        public var isFile: Bool {
+            path.last.map(SiteRoute.isFileName) ?? false
         }
 
         /// The key StructuredContent links carry: `<host>/<path>`, so a link

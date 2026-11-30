@@ -2,14 +2,11 @@ import DSL
 import Foundation
 import IO
 import Path
-import Readers
 
 public extension ArtifactTree {
     /// Adds a site's declared source files: everything under `directory`,
-    /// served as it is. Files under `assets/` become assets keyed by their
-    /// path there (`assets/images/logo.png` → `images/logo`), read when
-    /// first needed; files outside it (`robots.txt`, `site.webmanifest`) are
-    /// read as text and placed at their own path. Hidden files are skipped.
+    /// served as it is at its own path (`assets/images/logo.png`,
+    /// `robots.txt`), read when first needed. Hidden files are skipped.
     /// Returns how many were added.
     @discardableResult
     mutating func addSources(
@@ -30,20 +27,7 @@ public extension ArtifactTree {
                 continue
             }
 
-            if relative.hasPrefix("assets/") {
-                var key = String(relative.dropFirst("assets/".count))
-                if let dot = key.lastIndex(of: "."), !key[dot...].contains("/") {
-                    key = String(key[..<dot])
-                }
-
-                try add(
-                    .asset(.file(entry.url)),
-                    as: .asset(StructuredContent.AssetKey(rawValue: key))
-                )
-            } else {
-                let text = try TextFileReader(entry.url).read().text
-                try add(.text(text), as: .text(StandardPath(rawPath: relative)))
-            }
+            try add(.asset(.file(entry.url)), as: .file(StandardPath(rawPath: relative)))
 
             added += 1
         }

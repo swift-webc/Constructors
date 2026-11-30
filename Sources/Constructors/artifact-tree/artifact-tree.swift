@@ -150,6 +150,7 @@ public struct ArtifactTree:
         case .script: expected = .script
         case .asset: expected = .asset
         case .text: expected = .text
+        case .file: expected = .asset
         }
 
         guard artifact.kind == expected else {

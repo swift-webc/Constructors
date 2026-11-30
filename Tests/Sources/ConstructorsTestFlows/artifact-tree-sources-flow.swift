@@ -18,7 +18,7 @@ extension ConstructorsFlowSuite {
             ]
         ) {
             Step(
-                "assets keep their paths; root files are text; hidden files are skipped"
+                "files keep their paths, variants of one image included; hidden files are skipped"
             ) {
                 let root = FileManager.default.temporaryDirectory
                     .appendingPathComponent("constructors-sources-\(UUID().uuidString)")
@@ -26,6 +26,7 @@ extension ConstructorsFlowSuite {
                 let files: [(String, String)] = [
                     ("assets/images/compressed/dog.jpg", "jpeg-bytes"),
                     ("assets/js/form.min.js", "console.log(1);"),
+                    ("assets/images/compressed/dog.webp", "webp-bytes"),
                     ("assets/.DS_Store", "x"),
                     ("robots.txt", "User-agent: *\n"),
                     ("site.webmanifest", "{}"),
@@ -37,24 +38,24 @@ extension ConstructorsFlowSuite {
                 var tree = ArtifactTree()
                 let added = try tree.addSources(root)
 
-                try Expect.equal(added, 4, "sources.count")
+                try Expect.equal(added, 5, "sources.count")
                 try Expect.equal(
                     tree.entries.map { $0.path.rendered(asRootPath: false) }.sorted(),
-                    ["assets/images/compressed/dog.jpg", "assets/js/form.min.js", "robots.txt", "site.webmanifest"],
+                    ["assets/images/compressed/dog.jpg", "assets/images/compressed/dog.webp", "assets/js/form.min.js", "robots.txt", "site.webmanifest"],
                     "sources.paths"
                 )
                 try Expect.equal(
-                    String(decoding: try tree.bytes(for: .asset(StructuredContent.AssetKey(rawValue: "images/compressed/dog"))), as: UTF8.self),
+                    String(decoding: try tree.bytes(for: .file(StandardPath(rawPath: "assets/images/compressed/dog.jpg"))), as: UTF8.self),
                     "jpeg-bytes",
                     "sources.asset-bytes"
                 )
                 try Expect.equal(
-                    String(decoding: try tree.bytes(for: .text(StandardPath(rawPath: "robots.txt"))), as: UTF8.self),
+                    String(decoding: try tree.bytes(for: .file(StandardPath(rawPath: "robots.txt"))), as: UTF8.self),
                     "User-agent: *\n",
                     "sources.text"
                 )
                 try Expect.equal(
-                    tree.href(for: .asset(StructuredContent.AssetKey(rawValue: "js/form.min"))),
+                    tree.href(for: .file(StandardPath(rawPath: "assets/js/form.min.js"))),
                     "/assets/js/form.min.js",
                     "sources.href"
                 )

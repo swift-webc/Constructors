@@ -19,6 +19,10 @@ public enum ArtifactKey:
     case asset(StructuredContent.AssetKey)
     /// A file named by its own path: `robots.txt`, `sitemap.xml`, `llms.txt`.
     case text(StandardPath)
+    /// A source file served as it is, at its own path (`assets/images/
+    /// compressed/H-logo.webp`): a site's sources, where variants of one
+    /// image are separate files rather than one logical asset.
+    case file(StandardPath)
 
     public var description: String {
         switch self {
@@ -32,6 +36,8 @@ public enum ArtifactKey:
             return "asset \(asset.rawValue)"
         case .text(let path):
             return "text \(path.rendered(asRootPath: false))"
+        case .file(let path):
+            return "file \(path.rendered(asRootPath: false))"
         }
     }
 }

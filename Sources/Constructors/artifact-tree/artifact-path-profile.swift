@@ -101,6 +101,9 @@ public struct ArtifactPathProfile:
 
         case .text(let path):
             return path
+
+        case .file(let path):
+            return path
         }
     }
 

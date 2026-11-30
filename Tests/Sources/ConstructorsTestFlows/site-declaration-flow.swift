@@ -336,6 +336,17 @@ extension ConstructorsFlowSuite {
                     try Expect.true(error == .writtenCanonical("/"), "site.head.written-canonical-error")
                 }
 
+                do {
+                    _ = try FixtureFiles.artifactTree(in: .test, materialization: .init(paths: .standard, head: head)) { page, _ in
+                        PageRenderOutput(
+                            document: HTMLDocument(attributes: .empty, head: [HTML.meta(["name": "robots", "content": "index, follow"])], body: [HTML.text(page.title)])
+                        )
+                    }
+                    try Expect.true(false, "site.head.written-robots-fails")
+                } catch let error as StaticDocumentHeadIntegrationError {
+                    try Expect.true(error == .writtenRobots("/"), "site.head.written-robots-error")
+                }
+
                 let tree = try build(writingCanonical: false)
                 guard let draft = tree.entries.first(where: { $0.path.rendered(asRootPath: false) == "draft/index.html" }) else {
                     throw SiteDeclarationFlowFailure.missing("draft/index.html")

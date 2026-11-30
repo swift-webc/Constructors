@@ -7,8 +7,10 @@ extension StaticDocumentDependencyIntegrator {
     /// head; `lang` on `<html>`. What the page wrote itself is kept and not
     /// repeated: its `<title>`, a `<meta>` with the same `name` or
     /// `property`, a `<link>` with the same `rel` (icon, apple-touch-icon,
-    /// manifest). A canonical is never the page's to write: it is the route
-    /// on the site's base, and a page that writes one fails the build.
+    /// manifest). A canonical and a robots meta are never the page's to
+    /// write: the canonical is the route on the site's base, robots follows
+    /// the page's listing and the build's traits. A page that writes either
+    /// fails the build.
     func integrateHead(
         _ site: Site.Head,
         canonicalBase: URL?,
@@ -45,6 +47,9 @@ extension StaticDocumentDependencyIntegrator {
 
         if written.contains(where: { $0.tag == "link" && $0.attrs.value(for: "rel") == "canonical" }) {
             throw StaticDocumentHeadIntegrationError.writtenCanonical(route.href)
+        }
+        if written.contains(where: { $0.tag == "meta" && $0.attrs.value(for: "name")?.lowercased() == "robots" }) {
+            throw StaticDocumentHeadIntegrationError.writtenRobots(route.href)
         }
         let writtenMeta = Set(written.filter { $0.tag == "meta" }.flatMap { element in
             ["name", "property"].compactMap { element.attrs.value(for: $0) }
@@ -143,4 +148,7 @@ public enum StaticDocumentHeadIntegrationError:
     /// A page wrote its own `<link rel="canonical">`; the canonical is
     /// derived from the route and the site's base.
     case writtenCanonical(String)
+    /// A page wrote its own `<meta name="robots">`; indexing follows the
+    /// page's `listing` and the build's `.indexed` trait.
+    case writtenRobots(String)
 }

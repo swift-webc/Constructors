@@ -43,8 +43,15 @@ public extension Site {
             page.filetype
         }
 
+        /// The presets the page is in; `isVisible(in:)` decides for any build.
         public var visibility: Set<BuildEnvironment> {
-            page.visibility
+            Set(BuildEnvironment.presets.filter(isVisible))
+        }
+
+        public func isVisible(
+            in environment: BuildEnvironment
+        ) -> Bool {
+            page.audience.included(in: environment)
         }
     }
 }

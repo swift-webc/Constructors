@@ -7,22 +7,38 @@ public protocol BuildEnvironmentReturning: Sendable {
     func env() -> BuildEnvironment
 }
 
-// public enum DistributionType: String, Sendable, ExpressibleByArgument {
+/// Generation 1 writes each preset build to its own root; other builds
+/// have no root there.
+public enum Generation1DestinationError: Error, Sendable {
+    case unsupported(BuildEnvironment)
+}
+
 extension BuildEnvironment {
-    public func target_subdir() -> String {
+    /// The three roots generation 1 knows (webs `build`/`buildv2`).
+    enum Generation1Destination {
+        case local
+        case test
+        case `public`
+    }
+
+    func generation1Destination() throws -> Generation1Destination {
         switch self {
-        case .test:
-            return self.rawValue + "s"
-        default:
-            return self.rawValue
+        case .local: return .local
+        case .test: return .test
+        case .public: return .public
+        default: throw Generation1DestinationError.unsupported(self)
         }
+    }
+
+    public func target_subdir() -> String {
+        self == .test ? identifier.rawValue + "s" : identifier.rawValue
     }
 
     // public func base_url(for site: Site) throws -> URL {
     public func base_url(for site: any SiteResolvable) throws -> URL {
         let dist_paths = try site.dist()
 
-        switch self {
+        switch try generation1Destination() {
         case .local:
             return URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
             .appendingPathComponent("dist")
@@ -37,7 +53,7 @@ extension BuildEnvironment {
     }
 
     public func write(content: String, to url: URL) throws -> Void {
-        switch self {
+        switch try generation1Destination() {
         case .local:
             try content.write(to: url, atomically: true, encoding: .utf8)
 
@@ -62,7 +78,7 @@ extension BuildEnvironment {
     }
 
     public func pull_assets(for site: any SiteResolvable) throws -> Void {
-        switch self {
+        switch try generation1Destination() {
         case .test:
             // copy from public → test
             let dist_paths = try site.dist()

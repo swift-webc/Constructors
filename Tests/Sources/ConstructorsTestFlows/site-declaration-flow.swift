@@ -3,6 +3,7 @@ import Constructors
 import DSL
 import Foundation
 import HTML
+import Primitives
 import TestFlows
 
 private enum FixtureHome: Site.Declaring {
@@ -49,9 +50,10 @@ private enum FixtureFiles: Site.Declaring {
     static let contact = Site.Page(FixtureFiles.self, path: ["contact"], title: "Contact", file: .text(.html))
     static let offer = Site.Page(FixtureFiles.self, path: ["offer"], title: "Offer")
     static let reactivity = Site.Page(FixtureFiles.self, path: ["offer", "reactivity"], title: "Reactivity", file: .text(.html))
+    static let draft = Site.Page(FixtureFiles.self, path: ["draft"], title: "Draft", audience: .internal)
 
     static var pages: [Site.Page] {
-        [home, contact, offer, reactivity]
+        [home, contact, offer, reactivity, draft]
     }
 }
 
@@ -162,6 +164,25 @@ extension ConstructorsFlowSuite {
                     ["index.html", "contact.html", "offer/index.html", "offer/reactivity.html", "assets/css/site.css"],
                     "site.file.artifacts"
                 )
+            }
+
+            Step(
+                "an internal page exists in builds with internal content, presets or not"
+            ) {
+                func paths(_ environment: BuildEnvironment) throws -> [String] {
+                    try FixtureFiles.artifactTree(in: environment) { page, _ in
+                        PageRenderOutput(
+                            document: HTMLDocument(attributes: .empty, head: [], body: [HTML.text(page.title)])
+                        )
+                    }
+                    .entries.map { $0.path.rendered(asRootPath: false) }
+                }
+
+                let preview = BuildEnvironment(identifier: "preview", traits: [.internal_content])
+
+                try Expect.true(!(try paths(.public)).contains("draft/index.html"), "site.audience.public")
+                try Expect.true(try paths(.test).contains("draft/index.html"), "site.audience.test")
+                try Expect.true(try paths(preview).contains("draft/index.html"), "site.audience.custom-build")
             }
         }
 }

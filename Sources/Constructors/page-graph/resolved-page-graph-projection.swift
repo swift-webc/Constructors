@@ -22,17 +22,18 @@ public extension ResolvedPageGraph {
             pages
                 .filter { page in
                     page
-                        .visibility
-                        .contains(
-                            environment
+                        .page
+                        .isVisible(
+                            in:
+                                environment
                         )
                     && page
                         .ancestors
                         .allSatisfy { ancestor in
                             ancestor
-                                .visibility
-                                .contains(
-                                    environment
+                                .isVisible(
+                                    in:
+                                        environment
                                 )
                         }
                 }

@@ -22,7 +22,9 @@ public extension Site {
         public let title: String
         /// One line for hover cards, indexes and the meta description.
         public let summary: String?
-        public let visibility: Set<BuildEnvironment>
+        /// Who the page is for: `.internal` pages exist only in builds
+        /// with internal content (local, test).
+        public let audience: Audience
         /// The file type of a file page (`.text(.html)`: `/contact.html`,
         /// the form existing sites keep); nil for a directory page
         /// (`/contact/`).
@@ -33,14 +35,14 @@ public extension Site {
             path: [String],
             title: String,
             summary: String? = nil,
-            visibility: Set<BuildEnvironment> = Set(BuildEnvironment.allCases),
+            audience: Audience = .everyone,
             file filetype: AnyFileType? = nil
         ) {
             self.host = host
             self.path = path
             self.title = title
             self.summary = summary
-            self.visibility = visibility
+            self.audience = audience
             self.filetype = filetype
         }
 
@@ -49,7 +51,7 @@ public extension Site {
             path: [String],
             title: String,
             summary: String? = nil,
-            visibility: Set<BuildEnvironment> = Set(BuildEnvironment.allCases),
+            audience: Audience = .everyone,
             file filetype: AnyFileType? = nil
         ) {
             self.init(
@@ -57,7 +59,7 @@ public extension Site {
                 path: path,
                 title: title,
                 summary: summary,
-                visibility: visibility,
+                audience: audience,
                 file: filetype
             )
         }

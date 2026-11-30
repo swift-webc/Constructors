@@ -4,7 +4,10 @@ import HTML
 
 extension StaticDocumentDependencyIntegrator {
     /// The site head plus the page's overrides as nodes at the start of the
-    /// head; `lang` on `<html>`. A `<title>` the page wrote itself is kept.
+    /// head; `lang` on `<html>`. What the page wrote itself is kept and not
+    /// repeated: its `<title>`, a `<meta>` with the same `name` or
+    /// `property`, a `<link>` with the same `rel` (canonical, icon,
+    /// apple-touch-icon, manifest).
     func integrateHead(
         _ site: Site.Head,
         page: DocumentHead,
@@ -33,60 +36,85 @@ extension StaticDocumentDependencyIntegrator {
             title = pageTitle
         }
 
-        let description = page.description ?? site.description
         let canonical = absolute(route.href)
         let image = try (page.image ?? site.image).map { try href($0) }
 
+        let written = document.head.compactMap { $0 as? HTMLElement }
+        let writtenMeta = Set(written.filter { $0.tag == "meta" }.flatMap { element in
+            ["name", "property"].compactMap { element.attrs.value(for: $0) }
+        })
+        let writtenRel = Set(written.filter { $0.tag == "link" }.compactMap { $0.attrs.value(for: "rel") })
+
+        // a description the page wrote also feeds Open Graph
+        let writtenDescription = written.first {
+            $0.tag == "meta" && $0.attrs.value(for: "name") == "description"
+        }?.attrs.value(for: "content")
+        let description = writtenDescription ?? page.description ?? site.description
+
         var nodes: HTMLFragment = []
 
-        let hasTitle = document.head.contains {
-            ($0 as? HTMLElement)?.tag == "title"
+        func append(_ node: any HTMLNode) {
+            guard let element = node as? HTMLElement else {
+                nodes.append(node)
+                return
+            }
+            switch element.tag {
+            case "meta":
+                let key = element.attrs.value(for: "name") ?? element.attrs.value(for: "property")
+                if let key, writtenMeta.contains(key) { return }
+            case "link":
+                if let rel = element.attrs.value(for: "rel"), writtenRel.contains(rel) { return }
+            default:
+                break
+            }
+            nodes.append(node)
         }
-        if !hasTitle {
+
+        if !written.contains(where: { $0.tag == "title" }) {
             nodes.append(HTML.title(title))
         }
 
         if let description {
-            nodes.append(HTML.meta(["name": "description", "content": description]))
+            append(HTML.meta(["name": "description", "content": description]))
         }
 
         if page.noindex {
-            nodes.append(HTML.meta(["name": "robots", "content": "noindex"]))
+            append(HTML.meta(["name": "robots", "content": "noindex"]))
         }
 
         if let canonical {
-            nodes.append(HTMLElement("link", attrs: ["rel": "canonical", "href": canonical], children: []))
+            append(HTMLElement("link", attrs: ["rel": "canonical", "href": canonical], children: []))
         }
 
         if site.openGraph {
-            nodes.append(HTML.meta(["property": "og:type", "content": "website"]))
-            nodes.append(HTML.meta(["property": "og:site_name", "content": site.siteName]))
-            nodes.append(HTML.meta(["property": "og:title", "content": pageTitle]))
+            append(HTML.meta(["property": "og:type", "content": "website"]))
+            append(HTML.meta(["property": "og:site_name", "content": site.siteName]))
+            append(HTML.meta(["property": "og:title", "content": pageTitle]))
             if let description {
-                nodes.append(HTML.meta(["property": "og:description", "content": description]))
+                append(HTML.meta(["property": "og:description", "content": description]))
             }
             if let canonical {
-                nodes.append(HTML.meta(["property": "og:url", "content": canonical]))
+                append(HTML.meta(["property": "og:url", "content": canonical]))
             }
             if let image, let url = absolute(image) {
-                nodes.append(HTML.meta(["property": "og:image", "content": url]))
+                append(HTML.meta(["property": "og:image", "content": url]))
             }
         }
 
         if let icon = site.icon {
-            nodes.append(HTMLElement("link", attrs: ["rel": "icon", "href": try href(icon)], children: []))
+            append(HTMLElement("link", attrs: ["rel": "icon", "href": try href(icon)], children: []))
         }
 
         if let touch = site.appleTouchIcon {
-            nodes.append(HTMLElement("link", attrs: ["rel": "apple-touch-icon", "href": try href(touch)], children: []))
+            append(HTMLElement("link", attrs: ["rel": "apple-touch-icon", "href": try href(touch)], children: []))
         }
 
         if let manifest = site.manifest {
-            nodes.append(HTMLElement("link", attrs: ["rel": "manifest", "href": try href(manifest)], children: []))
+            append(HTMLElement("link", attrs: ["rel": "manifest", "href": try href(manifest)], children: []))
         }
 
         if let color = site.themeColor {
-            nodes.append(HTML.meta(["name": "theme-color", "content": color.hex]))
+            append(HTML.meta(["name": "theme-color", "content": color.hex]))
         }
 
         document.head = nodes + document.head

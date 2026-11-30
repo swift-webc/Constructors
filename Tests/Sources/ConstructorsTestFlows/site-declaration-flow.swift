@@ -199,6 +199,39 @@ extension ConstructorsFlowSuite {
                 let html = String(decoding: try tree.bytes(for: draft.key), as: UTF8.self)
                 try Expect.true(!html.contains("site.css"), "site.unstyled-page")
             }
+
+            Step(
+                "head tags a page wrote itself are kept, not repeated"
+            ) {
+                let head = Site.Head(
+                    siteName: "Fixture",
+                    description: "The site.",
+                    canonicalBase: URL(string: "https://example.com/")
+                )
+                let tree = try FixtureFiles.artifactTree(
+                    in: .test,
+                    materialization: .init(paths: .standard, head: head)
+                ) { page, _ in
+                    PageRenderOutput(
+                        document: HTMLDocument(
+                            attributes: .empty,
+                            head: [
+                                HTML.meta(["name": "description", "content": "The page."]),
+                                HTMLElement("link", attrs: ["rel": "canonical", "href": "https://example.com/own"], children: []),
+                            ],
+                            body: [HTML.text(page.title)]
+                        )
+                    )
+                }
+                guard let draft = tree.entries.first(where: { $0.path.rendered(asRootPath: false) == "draft/index.html" }) else {
+                    throw SiteDeclarationFlowFailure.missing("draft/index.html")
+                }
+                let html = String(decoding: try tree.bytes(for: draft.key), as: UTF8.self)
+                try Expect.equal(html.components(separatedBy: "name=\"description\"").count - 1, 1, "site.head.description-once")
+                try Expect.true(html.contains("The page.") && !html.contains("The site."), "site.head.page-description-kept")
+                try Expect.equal(html.components(separatedBy: "rel=\"canonical\"").count - 1, 1, "site.head.canonical-once")
+                try Expect.true(html.contains("og:title"), "site.head.other-tags-added")
+            }
         }
 }
 

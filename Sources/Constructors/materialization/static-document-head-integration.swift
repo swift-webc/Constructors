@@ -130,7 +130,8 @@ extension StaticDocumentDependencyIntegrator {
 
         document.head = nodes + document.head
 
-        document.attributes.html.merge(["lang": site.language])
+        // the site's language replaces one a page wrote (no duplicate `lang`)
+        document.attributes.html.set("lang", site.language)
     }
 }
 

@@ -318,7 +318,7 @@ extension ConstructorsFlowSuite {
                     ) { page, _ in
                         PageRenderOutput(
                             document: HTMLDocument(
-                                attributes: .empty,
+                                attributes: HTMLDocumentAttributes(html: ["lang": "nl"]),
                                 head: [HTML.meta(["name": "description", "content": "The page."])]
                                     + (writingCanonical
                                         ? [HTMLElement("link", attrs: ["rel": "canonical", "href": "https://files.example/own"], children: [])]
@@ -357,6 +357,7 @@ extension ConstructorsFlowSuite {
                 try Expect.equal(html.components(separatedBy: "rel=\"canonical\"").count - 1, 1, "site.head.canonical-once")
                 try Expect.true(html.contains("href=\"https://files.example/draft/\""), "site.head.canonical-from-declaration")
                 try Expect.true(html.contains("lang=\"en\""), "site.head.lang")
+                try Expect.equal(html.components(separatedBy: "lang=").count - 1, 1, "site.head.lang-once")
                 try Expect.true(html.contains("og:title"), "site.head.other-tags-added")
             }
         }

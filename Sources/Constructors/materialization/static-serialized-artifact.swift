@@ -188,13 +188,19 @@ public struct StaticSerializedSiteMaterialization<
     public var artifacts:
         [StaticTextArtifact]
     {
-        documents
+        // an empty site sheet is linked by no page, so it isn't written
+        let sheet =
+            stylesheet
+                .artifact
+
+        return documents
             .map(
                 \.artifact
             )
-            + [
-                stylesheet
-                    .artifact,
-            ]
+            + (
+                sheet.contents.allSatisfy(\.isWhitespace)
+                    ? []
+                    : [sheet]
+            )
     }
 }

@@ -150,7 +150,7 @@ extension ConstructorsFlowSuite {
 
                 try Expect.equal(
                     tree.entries.map { $0.path.rendered(asRootPath: false) },
-                    ["index.html", "offer/index.html", "offer/consult/index.html", "assets/css/site.css"],
+                    ["index.html", "offer/index.html", "offer/consult/index.html"],
                     "site.tree.artifacts"
                 )
             }
@@ -176,7 +176,7 @@ extension ConstructorsFlowSuite {
 
                 try Expect.equal(
                     tree.entries.map { $0.path.rendered(asRootPath: false) },
-                    ["index.html", "contact.html", "offer/index.html", "offer/reactivity.html", "assets/css/site.css"],
+                    ["index.html", "contact.html", "offer/index.html", "offer/reactivity.html"],
                     "site.file.artifacts"
                 )
             }
@@ -233,7 +233,11 @@ extension ConstructorsFlowSuite {
                     return (tree, text)
                 }
 
-                let (_, live) = try build(.public)
+                let (liveTree, live) = try build(.public)
+                try Expect.true(
+                    !liveTree.entries.contains { $0.path.rendered(asRootPath: false) == "assets/css/site.css" },
+                    "derived.no-empty-site-sheet"
+                )
                 let sitemap = try Expect.notNil(try live("sitemap.xml"), "derived.sitemap.public")
                 try Expect.true(sitemap.contains("<loc>https://derived.example/about.html</loc>"), "derived.sitemap.file-page")
                 try Expect.true(sitemap.contains("<loc>https://derived.example/offer/consult/</loc>"), "derived.sitemap.nested")

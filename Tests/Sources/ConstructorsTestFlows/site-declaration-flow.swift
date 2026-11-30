@@ -46,9 +46,9 @@ private enum FixtureFiles: Site.Declaring {
     static let host = "files.example"
 
     static let home = Site.Page(FixtureFiles.self, path: [], title: "Files")
-    static let contact = Site.Page(FixtureFiles.self, path: ["contact.html"], title: "Contact")
+    static let contact = Site.Page(FixtureFiles.self, path: ["contact"], title: "Contact", file: .text(.html))
     static let offer = Site.Page(FixtureFiles.self, path: ["offer"], title: "Offer")
-    static let reactivity = Site.Page(FixtureFiles.self, path: ["offer", "reactivity.html"], title: "Reactivity")
+    static let reactivity = Site.Page(FixtureFiles.self, path: ["offer", "reactivity"], title: "Reactivity", file: .text(.html))
 
     static var pages: [Site.Page] {
         [home, contact, offer, reactivity]

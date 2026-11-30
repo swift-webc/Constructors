@@ -1,3 +1,4 @@
+import FileTypes
 public struct SiteRoute:
     Sendable,
     Hashable,
@@ -49,36 +50,49 @@ public struct SiteRoute:
     public let segments:
         [Segment]
 
+    /// The file type of a file route (`.text(.html)` for `contact.html`);
+    /// nil for a directory route.
+    public let filetype:
+        AnyFileType?
+
     /// Direct construction from resolved segment arrays remains inside
     /// Constructors graph resolution. External transport adapters should enter
     /// through `SiteRoute(parsingPath:)` rather than manufacturing resolved
     /// segment-array state.
     init(
         resolvedSegments:
-            [Segment]
+            [Segment],
+        filetype:
+            AnyFileType? = nil
     ) {
         self.segments =
             resolvedSegments
+        self.filetype =
+            filetype
     }
 
     func appending(
         _ segment:
-            Segment
+            Segment,
+        filetype:
+            AnyFileType? = nil
     ) -> SiteRoute {
         SiteRoute(
             resolvedSegments:
                 segments
                 + [
                     segment,
-                ]
+                ],
+            filetype:
+                filetype
         )
     }
 
-    /// URL serialization of this logical route.
+    /// URL serialization of this logical route. A file route
+    /// (`contact` as `.html`) ends in its extension, a directory route in `/`.
     ///
     /// This is a derived representation, not the route's authoritative
-    /// identity. A route ending in a file (`contact.html`) has no trailing
-    /// slash.
+    /// identity.
     public var href:
         String
     {
@@ -99,23 +113,15 @@ public struct SiteRoute:
                         "/"
                 )
 
-        return isFile ? joined : joined + "/"
+        return joined + (filetype?.component ?? "/")
     }
 
-    /// Whether the route names a file (`…/contact.html`) rather than a
-    /// directory page (`…/contact/`): its last segment is an HTML file name.
+    /// Whether the route is a file (`/contact.html`) rather than a
+    /// directory page (`/contact/`).
     public var isFile:
         Bool
     {
-        segments.last.map { Self.isFileName($0.rawValue) } ?? false
-    }
-
-    /// `contact.html`, `reactiviteit.htm`.
-    public static func isFileName(
-        _ segment: String
-    ) -> Bool {
-        let lowered = segment.lowercased()
-        return lowered.hasSuffix(".html") || lowered.hasSuffix(".htm")
+        filetype != nil
     }
 
     public var description:

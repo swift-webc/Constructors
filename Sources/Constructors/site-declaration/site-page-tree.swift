@@ -1,3 +1,4 @@
+import FileTypes
 import Path
 import Primitives
 
@@ -36,6 +37,10 @@ public extension Site {
 
         public var title: String {
             page.title
+        }
+
+        public var filetype: AnyFileType? {
+            page.filetype
         }
 
         public var visibility: Set<BuildEnvironment> {

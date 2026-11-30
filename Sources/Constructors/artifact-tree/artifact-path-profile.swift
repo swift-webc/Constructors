@@ -55,10 +55,10 @@ public struct ArtifactPathProfile:
         case .document(let route):
             // a file route is its own document (`contact.html`), not a
             // directory with an index
-            if route.isFile {
-                return Self.typed(
-                    StandardPath(segments: route.segments.map { PathSegment($0.rawValue) }),
-                    .text(.html)
+            if let filetype = route.filetype {
+                return StandardPath(
+                    segments: route.segments.map { PathSegment($0.rawValue) },
+                    filetype: filetype
                 )
             }
 

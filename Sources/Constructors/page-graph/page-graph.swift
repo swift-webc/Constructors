@@ -125,7 +125,9 @@ public struct PageGraph<
                         SiteRoute
                             .Segment(
                                 slug.value
-                            )
+                            ),
+                        filetype:
+                            page.filetype
                     )
         } else {
             nextRoute =

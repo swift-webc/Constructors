@@ -1,4 +1,5 @@
 import DSL
+import FileTypes
 import Foundation
 import Path
 import Primitives
@@ -22,19 +23,25 @@ public extension Site {
         /// One line for hover cards, indexes and the meta description.
         public let summary: String?
         public let visibility: Set<BuildEnvironment>
+        /// The file type of a file page (`.text(.html)`: `/contact.html`,
+        /// the form existing sites keep); nil for a directory page
+        /// (`/contact/`).
+        public let filetype: AnyFileType?
 
         public init(
             host: String,
             path: [String],
             title: String,
             summary: String? = nil,
-            visibility: Set<BuildEnvironment> = Set(BuildEnvironment.allCases)
+            visibility: Set<BuildEnvironment> = Set(BuildEnvironment.allCases),
+            file filetype: AnyFileType? = nil
         ) {
             self.host = host
             self.path = path
             self.title = title
             self.summary = summary
             self.visibility = visibility
+            self.filetype = filetype
         }
 
         public init<Declared: Site.Declaring>(
@@ -42,40 +49,34 @@ public extension Site {
             path: [String],
             title: String,
             summary: String? = nil,
-            visibility: Set<BuildEnvironment> = Set(BuildEnvironment.allCases)
+            visibility: Set<BuildEnvironment> = Set(BuildEnvironment.allCases),
+            file filetype: AnyFileType? = nil
         ) {
             self.init(
                 host: Declared.host,
                 path: path,
                 title: title,
                 summary: summary,
-                visibility: visibility
+                visibility: visibility,
+                file: filetype
             )
         }
 
-        /// `aanbod.consult`; the root page is `index`. A file page's
-        /// extension is left out (`contact.html` → `contact`).
+        /// `aanbod.consult`; the root page is `index`.
         public var identifier: PageIdentifier {
-            guard !path.isEmpty else { return .init(rawValue: "index") }
-
-            var segments = path
-            if isFile, let last = segments.last, let dot = last.lastIndex(of: ".") {
-                segments[segments.count - 1] = String(last[..<dot])
-            }
-            return .init(rawValue: segments.joined(separator: "."))
+            .init(rawValue: path.isEmpty ? "index" : path.joined(separator: "."))
         }
 
         /// `/aanbod/consult/`, or `/contact.html` for a file page.
         public var href: String {
             guard !path.isEmpty else { return "/" }
-            let joined = "/" + path.joined(separator: "/")
-            return isFile ? joined : joined + "/"
+            return "/" + path.joined(separator: "/") + (filetype?.component ?? "/")
         }
 
-        /// Whether the page is a file (`contact.html`) rather than a
-        /// directory page (`contact/`): what keeps existing `.html` URLs.
+        /// Whether the page is a file (`/contact.html`) rather than a
+        /// directory page (`/contact/`).
         public var isFile: Bool {
-            path.last.map(SiteRoute.isFileName) ?? false
+            filetype != nil
         }
 
         /// The key StructuredContent links carry: `<host>/<path>`, so a link

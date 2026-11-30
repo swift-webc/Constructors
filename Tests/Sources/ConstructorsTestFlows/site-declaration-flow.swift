@@ -184,5 +184,24 @@ extension ConstructorsFlowSuite {
                 try Expect.true(try paths(.test).contains("draft/index.html"), "site.audience.test")
                 try Expect.true(try paths(preview).contains("draft/index.html"), "site.audience.custom-build")
             }
+
+            Step(
+                "a page that contributes no styles doesn't link the site sheet"
+            ) {
+                let tree = try FixtureFiles.artifactTree(in: .test) { page, _ in
+                    PageRenderOutput(
+                        document: HTMLDocument(attributes: .empty, head: [], body: [HTML.text(page.title)])
+                    )
+                }
+                guard let draft = tree.entries.first(where: { $0.path.rendered(asRootPath: false) == "draft/index.html" }) else {
+                    throw SiteDeclarationFlowFailure.missing("draft/index.html")
+                }
+                let html = String(decoding: try tree.bytes(for: draft.key), as: UTF8.self)
+                try Expect.true(!html.contains("site.css"), "site.unstyled-page")
+            }
         }
+}
+
+private enum SiteDeclarationFlowFailure: Error {
+    case missing(String)
 }

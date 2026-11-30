@@ -76,7 +76,7 @@ extension ConstructorsFlowSuite {
 
                 try Expect.equal(
                     home
-                        .stylesheet
+                        .stylesheet?
                         .href,
                     "/assets/css/site.css",
                     "static-integration.default-stylesheet-href"
@@ -84,7 +84,7 @@ extension ConstructorsFlowSuite {
 
                 try Expect.equal(
                     contact
-                        .stylesheet
+                        .stylesheet?
                         .href,
                     "/assets/css/site.css",
                     "static-integration.shared-stylesheet-href"
@@ -231,7 +231,7 @@ extension ConstructorsFlowSuite {
 
                 try Expect.equal(
                     home
-                        .stylesheet
+                        .stylesheet?
                         .href,
                     "/assets/css/site.css",
                     "static-integration.derived-stylesheet-reference"
@@ -239,7 +239,7 @@ extension ConstructorsFlowSuite {
 
                 try Expect.equal(
                     home
-                        .stylesheet
+                        .stylesheet?
                         .output,
                     StandardPath(
                         [

@@ -44,8 +44,10 @@ public struct StaticIntegratedDocumentArtifact<
     public let document:
         HTMLDocument
 
+    /// The site stylesheet this document links; nil when the document
+    /// contributes no styles (a page that brings its own stylesheets).
     public let stylesheet:
-        StaticStylesheetDocumentReference
+        StaticStylesheetDocumentReference?
 
     /// Exactly the packaged JavaScript dependencies selected for this document,
     /// in the document's own resolved contribution order.
@@ -58,7 +60,7 @@ public struct StaticIntegratedDocumentArtifact<
         document:
             HTMLDocument,
         stylesheet:
-            StaticStylesheetDocumentReference,
+            StaticStylesheetDocumentReference?,
         scripts:
             [StaticJavaScriptDependency]
     ) {

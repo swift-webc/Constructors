@@ -67,8 +67,17 @@ public struct StaticDocumentDependencyIntegrator:
             )
         }
 
+        // the site sheet is linked only by documents that contribute to it
+        let contributesStyles =
+            !artifact
+                .dependencies
+                .styles
+                .contributions
+                .isEmpty
+
         let stylesheet =
-            StaticStylesheetDocumentReference(
+            contributesStyles
+            ? StaticStylesheetDocumentReference(
                 output:
                     packaging
                         .stylesheet
@@ -82,16 +91,19 @@ public struct StaticDocumentDependencyIntegrator:
                                 true
                         )
             )
+            : nil
 
-        document
-            .head
-            .append(
-                HTML.stylesheet(
-                    href:
-                        stylesheet
-                            .href
+        if let stylesheet {
+            document
+                .head
+                .append(
+                    HTML.stylesheet(
+                        href:
+                            stylesheet
+                                .href
+                    )
                 )
-            )
+        }
 
         var deliveredFiles: Set<ArtifactBundle> = []
 

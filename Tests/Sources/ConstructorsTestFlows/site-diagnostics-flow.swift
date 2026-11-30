@@ -1,0 +1,110 @@
+import Constructors
+import Foundation
+import HTML
+import Primitives
+import TestFlows
+
+/// A small site with one of each problem the first rules catch.
+private enum FixtureDiagnosed: Site.Declaring {
+    static let host = "diagnosed.example"
+
+    static let home = Site.Page(FixtureDiagnosed.self, path: [], title: "Home", summary: "The home")
+    static let about = Site.Page(FixtureDiagnosed.self, path: ["about"], title: "About", summary: "About us", file: .text(.html))
+    static let twin = Site.Page(FixtureDiagnosed.self, path: ["twin"], title: "About", summary: "A twin")
+    static let bare = Site.Page(FixtureDiagnosed.self, path: ["bare"], title: "Bare")
+    static let hidden = Site.Page(FixtureDiagnosed.self, path: ["hidden"], title: "Hidden", summary: "Internal", audience: .internal)
+    static let lonely = Site.Page(FixtureDiagnosed.self, path: ["lonely"], title: "Lonely", summary: "Nobody links here")
+
+    static var pages: [Site.Page] {
+        [home, about, twin, bare, hidden, lonely]
+    }
+
+    static func links(for page: Site.Page) -> [String] {
+        switch page.href {
+        case "/": return ["/about.html", "/twin/", "/bare/", "/about", "/nowhere/"]
+        case "/bare/": return ["/hidden/"]
+        default: return ["/"]
+        }
+    }
+
+    static func tree(
+        in environment: BuildEnvironment,
+        diagnostics: Site.Diagnostics = .default
+    ) throws -> ArtifactTree {
+        try artifactTree(
+            in: environment,
+            materialization: .init(paths: .standard, head: Site.Head(siteName: "Diagnosed", language: "en")),
+            diagnostics: diagnostics
+        ) { page, _ in
+            let headings: [any HTMLNode] = page.href == "/bare/"
+                ? [HTML.h1 { HTML.text("One") }, HTML.h1 { HTML.text("Two") }]
+                : [HTML.h1 { HTML.text(page.title) }]
+            return PageRenderOutput(
+                document: HTMLDocument(
+                    attributes: .empty,
+                    head: [],
+                    body: headings + links(for: page).map { href in HTML.a(href) { HTML.text(href) } }
+                ),
+                head: DocumentHead(description: page.summary)
+            )
+        }
+    }
+}
+
+extension ConstructorsFlowSuite {
+    static let siteDiagnostics =
+        TestFlow(
+            "site-diagnostics",
+            title: "Site diagnostics find what a crawler would, deterministically, and errors fail the build",
+            tags: ["constructors", "site", "diagnostics"]
+        ) {
+            Step(
+                "the first rules fire where they should"
+            ) {
+                let tree = try FixtureDiagnosed.tree(in: .test)
+                let findings = FixtureDiagnosed.diagnose(tree, in: .test)
+                func has(_ rule: Site.DiagnosticRule, _ page: String) -> Bool {
+                    findings.contains { $0.rule == rule && $0.page == page }
+                }
+
+                try Expect.true(has(.missingSummary, "/bare/"), "diagnostics.missing-summary")
+                try Expect.true(has(.headingOne, "/bare/"), "diagnostics.h1")
+                try Expect.true(has(.orphan, "/lonely/"), "diagnostics.orphan")
+                try Expect.true(!has(.orphan, "/about.html"), "diagnostics.linked-not-orphan")
+                try Expect.true(has(.redirectedLink, "/"), "diagnostics.redirected-link")
+                try Expect.true(has(.brokenLink, "/"), "diagnostics.broken-link")
+                // test builds aren't indexed: titles are not compared there
+                try Expect.true(!findings.contains { $0.rule == .duplicateTitle }, "diagnostics.no-title-check-unindexed")
+                try Expect.equal(findings, FixtureDiagnosed.diagnose(tree, in: .test), "diagnostics.deterministic")
+            }
+
+            Step(
+                "a link to a page the build leaves out fails the public build"
+            ) {
+                do {
+                    _ = try FixtureDiagnosed.tree(in: .public)
+                    try Expect.true(false, "diagnostics.public-fails")
+                } catch let failure as Site.DiagnosticsFailure {
+                    let errors = failure.findings.filter { $0.severity == .error }
+                    try Expect.true(errors.contains { $0.rule == .unreachableInBuild && $0.page == "/bare/" }, "diagnostics.unreachable-error")
+                    try Expect.true(errors.contains { $0.rule == .duplicateTitle && $0.page == "/twin/" }, "diagnostics.duplicate-title-escalated")
+                }
+            }
+
+            Step(
+                "declared exceptions silence a rule on their pages; stale ones are reported"
+            ) {
+                let settings = Site.Diagnostics(
+                    exceptions: [
+                        .init(.duplicateTitle, pages: ["/about.html", "/twin/"], because: "a test of exceptions"),
+                        .init(.unreachableInBuild, pages: ["/bare/"], because: "a test of exceptions"),
+                        .init(.orphan, pages: ["/about.html"], because: "never fires"),
+                    ]
+                )
+                let tree = try FixtureDiagnosed.tree(in: .public, diagnostics: settings)
+                let findings = FixtureDiagnosed.diagnose(tree, in: .public, settings: settings)
+                try Expect.true(!findings.contains { $0.rule == .duplicateTitle }, "diagnostics.exception-applies")
+                try Expect.true(findings.contains { $0.rule == .staleException && $0.message.contains("never fires") }, "diagnostics.stale-exception")
+            }
+        }
+}

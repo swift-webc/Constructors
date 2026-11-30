@@ -126,12 +126,13 @@ public extension Site.Declaring {
     /// The whole site as an `ArtifactTree`: render, materialize, plan, and
     /// add the `derived` files (sitemap, robots, `llms.txt`). Pages that are
     /// unlisted, and every page of a build that isn't indexed, carry
-    /// `noindex`.
+    /// `noindex`. A diagnostics error (`diagnostics`) fails the build.
     static func artifactTree(
         in environment: BuildEnvironment = .public,
         rendering: SiteRenderingPolicy = .init(),
         materialization: StaticSiteMaterializationPolicy = .init(),
         derived: Site.Derivations = .none,
+        diagnostics: Site.Diagnostics = .default,
         body: (Site.Page, RenderContext<Site.PageNode>) throws -> PageRenderOutput
     ) throws -> ArtifactTree {
         // the canonical base has one source: the declaration
@@ -160,6 +161,13 @@ public extension Site.Declaring {
 
         for (path, contents) in derivedFiles(derived, in: environment, head: materialization.integration.head) {
             try tree.add(.text(contents), as: .text(path))
+        }
+
+        // errors fail the build; warnings and notices are for `diagnose`
+        // on the finished tree (sources added)
+        let findings = diagnose(tree, in: environment, settings: diagnostics)
+        if findings.contains(where: { $0.severity == .error }) {
+            throw Site.DiagnosticsFailure(host: host, findings: findings)
         }
 
         return tree

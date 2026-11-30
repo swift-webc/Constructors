@@ -44,6 +44,7 @@ enum ConstructorsFlowSuite:
         artifactTree,
         artifactTreeSources,
         siteDeclaration,
+        siteDiagnostics,
     ]
 
     static let logicalRouteResolution =

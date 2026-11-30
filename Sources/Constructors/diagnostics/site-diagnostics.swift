@@ -170,14 +170,21 @@ public extension Site.DiagnosticRule {
 }
 
 public extension Site.Declaring {
+    /// The site's diagnostics settings: `.default` unless the site declares
+    /// its own (exceptions with reasons, severities).
+    static var diagnostics: Site.Diagnostics {
+        .default
+    }
+
     /// The diagnostics for `environment`'s build of this site: a
     /// deterministic pass over the declaration and the built tree, no
-    /// network.
+    /// network. `settings` defaults to the site's own.
     static func diagnose(
         _ tree: ArtifactTree,
         in environment: BuildEnvironment,
-        settings: Site.Diagnostics = .default
+        settings: Site.Diagnostics? = nil
     ) -> [Site.Diagnostic] {
+        let settings = settings ?? diagnostics
         let visible = pages(in: environment)
         let declared = Dictionary(pages.map { ($0.href, $0) }, uniquingKeysWith: { first, _ in first })
         let visibleHrefs = Set(visible.map(\.href))

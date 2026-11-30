@@ -132,7 +132,7 @@ public extension Site.Declaring {
         rendering: SiteRenderingPolicy = .init(),
         materialization: StaticSiteMaterializationPolicy = .init(),
         derived: Site.Derivations = .none,
-        diagnostics: Site.Diagnostics = .default,
+        diagnostics: Site.Diagnostics? = nil,
         body: (Site.Page, RenderContext<Site.PageNode>) throws -> PageRenderOutput
     ) throws -> ArtifactTree {
         // the canonical base has one source: the declaration
@@ -165,7 +165,7 @@ public extension Site.Declaring {
 
         // errors fail the build; warnings and notices are for `diagnose`
         // on the finished tree (sources added)
-        let findings = diagnose(tree, in: environment, settings: diagnostics)
+        let findings = diagnose(tree, in: environment, settings: diagnostics ?? Self.diagnostics)
         if findings.contains(where: { $0.severity == .error }) {
             throw Site.DiagnosticsFailure(host: host, findings: findings)
         }

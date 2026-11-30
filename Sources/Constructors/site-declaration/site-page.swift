@@ -132,6 +132,8 @@ public extension Site {
         /// Absolute base for canonical URLs and links from other sites;
         /// defaults to `https://<host>`.
         static var canonicalBase: URL { get }
+        /// Exceptions and severities for the site diagnostics.
+        static var diagnostics: Site.Diagnostics { get }
         /// Every page, in declaration order. Parents come from paths: a page's
         /// parent is the page whose path is its path minus the last segment.
         static var pages: [Site.Page] { get }

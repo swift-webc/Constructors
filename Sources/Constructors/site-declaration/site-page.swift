@@ -25,6 +25,10 @@ public extension Site {
         /// Who the page is for: `.internal` pages exist only in builds
         /// with internal content (local, test).
         public let audience: Audience
+        /// Whether indexes list the page: `.unlisted` pages exist and are
+        /// reachable but stay out of the sitemap and `llms.txt` and carry
+        /// `noindex` (pages reached from emails, previews).
+        public let listing: Listing
         /// The file type of a file page (`.text(.html)`: `/contact.html`,
         /// the form existing sites keep); nil for a directory page
         /// (`/contact/`).
@@ -36,6 +40,7 @@ public extension Site {
             title: String,
             summary: String? = nil,
             audience: Audience = .everyone,
+            listing: Listing = .listed,
             file filetype: AnyFileType? = nil
         ) {
             self.host = host
@@ -43,6 +48,7 @@ public extension Site {
             self.title = title
             self.summary = summary
             self.audience = audience
+            self.listing = listing
             self.filetype = filetype
         }
 
@@ -52,6 +58,7 @@ public extension Site {
             title: String,
             summary: String? = nil,
             audience: Audience = .everyone,
+            listing: Listing = .listed,
             file filetype: AnyFileType? = nil
         ) {
             self.init(
@@ -60,6 +67,7 @@ public extension Site {
                 title: title,
                 summary: summary,
                 audience: audience,
+                listing: listing,
                 file: filetype
             )
         }
@@ -86,6 +94,18 @@ public extension Site {
         public var pageKey: StructuredContent.PageKey {
             .init(rawValue: ([host] + path).joined(separator: "/"))
         }
+    }
+
+    /// Whether indexes (sitemap, `llms.txt`, search engines) list a page.
+    enum Listing:
+        String,
+        Sendable,
+        Hashable,
+        Codable,
+        CaseIterable
+    {
+        case listed
+        case unlisted
     }
 
     struct PageIdentifier:

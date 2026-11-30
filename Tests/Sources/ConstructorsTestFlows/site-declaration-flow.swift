@@ -43,6 +43,21 @@ private enum FixtureOrphan: Site.Declaring {
 }
 
 /// File pages: the `.html` URLs an existing site keeps.
+private enum FixtureDerived: Site.Declaring {
+    static let host = "derived.example"
+
+    static let home = Site.Page(FixtureDerived.self, path: [], title: "Derived", summary: "A site with derived files")
+    static let about = Site.Page(FixtureDerived.self, path: ["about"], title: "About", summary: "Who we are", file: .text(.html))
+    static let mail = Site.Page(FixtureDerived.self, path: ["mail"], title: "Mail", listing: .unlisted, file: .text(.html))
+    static let offer = Site.Page(FixtureDerived.self, path: ["offer"], title: "Offer", summary: "What we offer")
+    static let consult = Site.Page(FixtureDerived.self, path: ["offer", "consult"], title: "Consult & more")
+    static let draft = Site.Page(FixtureDerived.self, path: ["offer", "draft"], title: "Draft", audience: .internal)
+
+    static var pages: [Site.Page] {
+        [home, about, mail, offer, consult, draft]
+    }
+}
+
 private enum FixtureFiles: Site.Declaring {
     static let host = "files.example"
 
@@ -198,6 +213,68 @@ extension ConstructorsFlowSuite {
                 }
                 let html = String(decoding: try tree.bytes(for: draft.key), as: UTF8.self)
                 try Expect.true(!html.contains("site.css"), "site.unstyled-page")
+            }
+
+            Step(
+                "sitemap, robots and llms.txt derive from the declaration and the build"
+            ) {
+                func build(_ environment: BuildEnvironment) throws -> (ArtifactTree, (String) throws -> String?) {
+                    let tree = try FixtureDerived.artifactTree(
+                        in: environment,
+                        materialization: .init(paths: .standard, head: Site.Head(siteName: "Derived", canonicalBase: URL(string: "https://derived.example/"))),
+                        derived: .standard()
+                    ) { page, _ in
+                        PageRenderOutput(document: HTMLDocument(attributes: .empty, head: [], body: [HTML.text(page.title)]))
+                    }
+                    func text(_ path: String) throws -> String? {
+                        guard let entry = tree.entries.first(where: { $0.path.rendered(asRootPath: false) == path }) else { return nil }
+                        return String(decoding: try tree.bytes(for: entry.key), as: UTF8.self)
+                    }
+                    return (tree, text)
+                }
+
+                let (_, live) = try build(.public)
+                let sitemap = try Expect.notNil(try live("sitemap.xml"), "derived.sitemap.public")
+                try Expect.true(sitemap.contains("<loc>https://derived.example/about.html</loc>"), "derived.sitemap.file-page")
+                try Expect.true(sitemap.contains("<loc>https://derived.example/offer/consult/</loc>"), "derived.sitemap.nested")
+                try Expect.true(!sitemap.contains("mail.html"), "derived.sitemap.unlisted")
+                try Expect.true(!sitemap.contains("draft"), "derived.sitemap.internal")
+                try Expect.equal(
+                    try live("robots.txt"),
+                    "User-agent: *\nAllow: /\n\nSitemap: https://derived.example/sitemap.xml\n",
+                    "derived.robots.public"
+                )
+
+                let llms = try Expect.notNil(try live("llms.txt"), "derived.llms")
+                try Expect.equal(
+                    llms,
+                    """
+                    # Derived
+
+                    > A site with derived files
+
+                    ## Pages
+
+                    - [About](https://derived.example/about.html): Who we are
+
+                    ## Offer
+
+                    - [Offer](https://derived.example/offer/): What we offer
+                    - [Consult & more](https://derived.example/offer/consult/)
+
+                    """,
+                    "derived.llms.layout"
+                )
+
+                let mailPage = try Expect.notNil(try live("mail.html"), "derived.unlisted-exists")
+                try Expect.true(mailPage.contains("noindex"), "derived.unlisted-noindex")
+                try Expect.true(!(try live("about.html") ?? "").contains("noindex"), "derived.listed-indexed")
+
+                let (_, test) = try build(.test)
+                try Expect.true(try test("sitemap.xml") == nil, "derived.sitemap.test-none")
+                try Expect.equal(try test("robots.txt"), "User-agent: *\nDisallow: /\n", "derived.robots.test")
+                try Expect.true((try test("about.html") ?? "").contains("noindex"), "derived.test-noindex")
+                try Expect.true((try test("llms.txt") ?? "").contains("[Draft]"), "derived.llms.follows-audience")
             }
 
             Step(

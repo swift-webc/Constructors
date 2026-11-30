@@ -118,21 +118,44 @@ public extension Site.Declaring {
         }
     }
 
-    /// The whole site as an `ArtifactTree`: render, materialize, plan.
+    /// The whole site as an `ArtifactTree`: render, materialize, plan, and
+    /// add the `derived` files (sitemap, robots, `llms.txt`). Pages that are
+    /// unlisted, and every page of a build that isn't indexed, carry
+    /// `noindex`.
     static func artifactTree(
         in environment: BuildEnvironment = .public,
         rendering: SiteRenderingPolicy = .init(),
         materialization: StaticSiteMaterializationPolicy = .init(),
+        derived: Site.Derivations = .none,
         body: (Site.Page, RenderContext<Site.PageNode>) throws -> PageRenderOutput
     ) throws -> ArtifactTree {
-        try StaticSiteMaterializer(policy: materialization)
+        var tree = try StaticSiteMaterializer(policy: materialization)
             .prepare(
                 try render(
                     in: environment,
-                    policy: rendering,
-                    body: body
-                )
+                    policy: rendering
+                ) { page, context in
+                    let output = try body(page, context)
+                    guard isNoindex(page, in: environment), !output.head.noindex else {
+                        return output
+                    }
+                    var head = output.head
+                    head.noindex = true
+                    return PageRenderOutput(
+                        document: output.document,
+                        styles: output.styles,
+                        scripts: output.scripts,
+                        assets: output.assets,
+                        head: head
+                    )
+                }
             )
             .tree
+
+        for (path, contents) in derivedFiles(derived, in: environment, head: materialization.integration.head) {
+            try tree.add(.text(contents), as: .text(path))
+        }
+
+        return tree
     }
 }

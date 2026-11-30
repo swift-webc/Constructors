@@ -87,7 +87,7 @@ public extension Site.Declaring {
     ) -> [(StandardPath, String)] {
         let visible = pages(in: environment)
         let listed = visible.filter { $0.listing == .listed }
-        let base = (head?.canonicalBase ?? canonicalBase).absoluteString
+        let base = canonicalBase.absoluteString
         let root = base.hasSuffix("/") ? String(base.dropLast()) : base
 
         func url(_ page: Site.Page) -> String {

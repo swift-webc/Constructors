@@ -43,6 +43,17 @@ private enum FixtureOrphan: Site.Declaring {
 }
 
 /// File pages: the `.html` URLs an existing site keeps.
+private enum FixtureEmptyTitle: Site.Declaring {
+    static let host = "empty.example"
+
+    static var pages: [Site.Page] {
+        [
+            Site.Page(FixtureEmptyTitle.self, path: [], title: "Home"),
+            Site.Page(FixtureEmptyTitle.self, path: ["blank"], title: "  "),
+        ]
+    }
+}
+
 private enum FixtureDerived: Site.Declaring {
     static let host = "derived.example"
 
@@ -221,7 +232,7 @@ extension ConstructorsFlowSuite {
                 func build(_ environment: BuildEnvironment) throws -> (ArtifactTree, (String) throws -> String?) {
                     let tree = try FixtureDerived.artifactTree(
                         in: environment,
-                        materialization: .init(paths: .standard, head: Site.Head(siteName: "Derived", canonicalBase: URL(string: "https://derived.example/"))),
+                        materialization: .init(paths: .standard, head: Site.Head(siteName: "Derived", language: "en")),
                         derived: .standard()
                     ) { page, _ in
                         PageRenderOutput(document: HTMLDocument(attributes: .empty, head: [], body: [HTML.text(page.title)]))
@@ -282,28 +293,50 @@ extension ConstructorsFlowSuite {
             }
 
             Step(
+                "an empty title fails the declaration"
+            ) {
+                do {
+                    _ = try FixtureEmptyTitle.pageTree()
+                    try Expect.true(false, "site.empty-title-fails")
+                } catch let error as Site.DeclarationError {
+                    try Expect.true(error == .emptyTitle(host: "empty.example", path: "/blank/"), "site.empty-title-error")
+                }
+            }
+
+            Step(
                 "head tags a page wrote itself are kept, not repeated"
             ) {
                 let head = Site.Head(
                     siteName: "Fixture",
                     description: "The site.",
-                    canonicalBase: URL(string: "https://example.com/")
+                    language: "en"
                 )
-                let tree = try FixtureFiles.artifactTree(
-                    in: .test,
-                    materialization: .init(paths: .standard, head: head)
-                ) { page, _ in
-                    PageRenderOutput(
-                        document: HTMLDocument(
-                            attributes: .empty,
-                            head: [
-                                HTML.meta(["name": "description", "content": "The page."]),
-                                HTMLElement("link", attrs: ["rel": "canonical", "href": "https://example.com/own"], children: []),
-                            ],
-                            body: [HTML.text(page.title)]
+                func build(writingCanonical: Bool) throws -> ArtifactTree {
+                    try FixtureFiles.artifactTree(
+                        in: .test,
+                        materialization: .init(paths: .standard, head: head)
+                    ) { page, _ in
+                        PageRenderOutput(
+                            document: HTMLDocument(
+                                attributes: .empty,
+                                head: [HTML.meta(["name": "description", "content": "The page."])]
+                                    + (writingCanonical
+                                        ? [HTMLElement("link", attrs: ["rel": "canonical", "href": "https://files.example/own"], children: [])]
+                                        : []),
+                                body: [HTML.text(page.title)]
+                            )
                         )
-                    )
+                    }
                 }
+
+                do {
+                    _ = try build(writingCanonical: true)
+                    try Expect.true(false, "site.head.written-canonical-fails")
+                } catch let error as StaticDocumentHeadIntegrationError {
+                    try Expect.true(error == .writtenCanonical("/"), "site.head.written-canonical-error")
+                }
+
+                let tree = try build(writingCanonical: false)
                 guard let draft = tree.entries.first(where: { $0.path.rendered(asRootPath: false) == "draft/index.html" }) else {
                     throw SiteDeclarationFlowFailure.missing("draft/index.html")
                 }
@@ -311,6 +344,8 @@ extension ConstructorsFlowSuite {
                 try Expect.equal(html.components(separatedBy: "name=\"description\"").count - 1, 1, "site.head.description-once")
                 try Expect.true(html.contains("The page.") && !html.contains("The site."), "site.head.page-description-kept")
                 try Expect.equal(html.components(separatedBy: "rel=\"canonical\"").count - 1, 1, "site.head.canonical-once")
+                try Expect.true(html.contains("href=\"https://files.example/draft/\""), "site.head.canonical-from-declaration")
+                try Expect.true(html.contains("lang=\"en\""), "site.head.lang")
                 try Expect.true(html.contains("og:title"), "site.head.other-tags-added")
             }
         }

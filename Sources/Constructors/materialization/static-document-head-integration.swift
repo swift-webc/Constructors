@@ -6,10 +6,12 @@ extension StaticDocumentDependencyIntegrator {
     /// The site head plus the page's overrides as nodes at the start of the
     /// head; `lang` on `<html>`. What the page wrote itself is kept and not
     /// repeated: its `<title>`, a `<meta>` with the same `name` or
-    /// `property`, a `<link>` with the same `rel` (canonical, icon,
-    /// apple-touch-icon, manifest).
+    /// `property`, a `<link>` with the same `rel` (icon, apple-touch-icon,
+    /// manifest). A canonical is never the page's to write: it is the route
+    /// on the site's base, and a page that writes one fails the build.
     func integrateHead(
         _ site: Site.Head,
+        canonicalBase: URL?,
         page: DocumentHead,
         route: SiteRoute,
         packaging: StaticDependencyPackaging,
@@ -23,7 +25,7 @@ extension StaticDocumentDependencyIntegrator {
         }
 
         func absolute(_ path: String) -> String? {
-            site.canonicalBase.map {
+            canonicalBase.map {
                 $0.absoluteString.trimmingSuffix("/") + path
             }
         }
@@ -40,6 +42,10 @@ extension StaticDocumentDependencyIntegrator {
         let image = try (page.image ?? site.image).map { try href($0) }
 
         let written = document.head.compactMap { $0 as? HTMLElement }
+
+        if written.contains(where: { $0.tag == "link" && $0.attrs.value(for: "rel") == "canonical" }) {
+            throw StaticDocumentHeadIntegrationError.writtenCanonical(route.href)
+        }
         let writtenMeta = Set(written.filter { $0.tag == "meta" }.flatMap { element in
             ["name", "property"].compactMap { element.attrs.value(for: $0) }
         })
@@ -119,9 +125,7 @@ extension StaticDocumentDependencyIntegrator {
 
         document.head = nodes + document.head
 
-        if let language = site.language {
-            document.attributes.html.merge(["lang": language])
-        }
+        document.attributes.html.merge(["lang": site.language])
     }
 }
 
@@ -129,4 +133,14 @@ private extension String {
     func trimmingSuffix(_ suffix: String) -> String {
         hasSuffix(suffix) ? String(dropLast(suffix.count)) : self
     }
+}
+
+public enum StaticDocumentHeadIntegrationError:
+    Error,
+    Sendable,
+    Equatable
+{
+    /// A page wrote its own `<link rel="canonical">`; the canonical is
+    /// derived from the route and the site's base.
+    case writtenCanonical(String)
 }

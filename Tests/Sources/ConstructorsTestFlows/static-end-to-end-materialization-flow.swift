@@ -658,11 +658,11 @@ extension ConstructorsFlowSuite {
                                 head: Site.Head(
                                     siteName: "Fixture",
                                     description: "A fixture site.",
-                                    canonicalBase: URL(string: "https://example.com/"),
                                     language: "nl",
                                     icon: icon,
                                     themeColor: ThemeColor(css: "#0a63c9")
-                                )
+                                ),
+                                integration: .init(canonicalBase: URL(string: "https://example.com/"))
                             )
                     )
                     .prepare(

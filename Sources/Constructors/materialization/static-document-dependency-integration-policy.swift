@@ -1,3 +1,4 @@
+import Foundation
 public enum StaticJavaScriptDocumentPlacement:
     Sendable,
     Equatable
@@ -23,6 +24,12 @@ public struct StaticDocumentDependencyIntegrationPolicy:
     public let head:
         Site.Head?
 
+    /// Absolute base for canonical and Open Graph URLs
+    /// (`https://hondenmeesters.nl`). `Site.Declaring.artifactTree` sets it
+    /// from the declaration, its one source; nil emits neither.
+    public let canonicalBase:
+        URL?
+
     public let inlineScriptPlacement:
         StaticJavaScriptDocumentPlacement
 
@@ -32,6 +39,8 @@ public struct StaticDocumentDependencyIntegrationPolicy:
     public init(
         head:
             Site.Head? = nil,
+        canonicalBase:
+            URL? = nil,
         inlineScriptPlacement:
             StaticJavaScriptDocumentPlacement =
                 .bodyEnd,
@@ -43,10 +52,27 @@ public struct StaticDocumentDependencyIntegrationPolicy:
         self.head =
             head
 
+        self.canonicalBase =
+            canonicalBase
+
         self.inlineScriptPlacement =
             inlineScriptPlacement
 
         self.externalScriptPlacement =
             externalScriptPlacement
+    }
+}
+
+public extension StaticDocumentDependencyIntegrationPolicy {
+    /// The same policy with the site's canonical base.
+    func with(
+        canonicalBase: URL
+    ) -> Self {
+        Self(
+            head: head,
+            canonicalBase: canonicalBase,
+            inlineScriptPlacement: inlineScriptPlacement,
+            externalScriptPlacement: externalScriptPlacement
+        )
     }
 }

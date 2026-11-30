@@ -54,6 +54,8 @@ public struct StaticDocumentDependencyIntegrator:
         if let head = policy.head {
             try integrateHead(
                 head,
+                canonicalBase:
+                    policy.canonicalBase,
                 page:
                     artifact
                         .head,

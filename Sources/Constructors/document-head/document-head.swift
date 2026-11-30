@@ -4,8 +4,10 @@ import Foundation
 public extension Site {
     /// The head every page of a site shares, declared once. The integrator turns
     /// it, plus each page's `DocumentHead`, into `<title>`, meta and link tags;
-    /// every URL in it is derived (canonical from the route, icons and images
-    /// from the asset catalog).
+    /// every URL in it is derived: canonical and Open Graph URLs from the
+    /// route and the site's one canonical base (`Site.Declaring.canonicalBase`,
+    /// given to the integration policy), icons and images from the asset
+    /// catalog.
     struct Head:
         Sendable,
         Equatable
@@ -16,11 +18,9 @@ public extension Site {
         /// site name once.
         public var titleSeparator: String?
         public var description: String?
-        /// Absolute base for canonical and Open Graph URLs
-        /// (`https://hondenmeesters.nl`); without it neither is emitted.
-        public var canonicalBase: URL?
-        /// `lang` on `<html>`.
-        public var language: String?
+        /// `lang` on `<html>` (`nl`, `en`). Required: a page without a
+        /// language is an accessibility and search problem.
+        public var language: String
         public var icon: StructuredContent.AssetKey?
         public var appleTouchIcon: StructuredContent.AssetKey?
         public var manifest: StructuredContent.AssetKey?
@@ -33,8 +33,7 @@ public extension Site {
             siteName: String,
             titleSeparator: String? = " · ",
             description: String? = nil,
-            canonicalBase: URL? = nil,
-            language: String? = nil,
+            language: String,
             icon: StructuredContent.AssetKey? = nil,
             appleTouchIcon: StructuredContent.AssetKey? = nil,
             manifest: StructuredContent.AssetKey? = nil,
@@ -45,7 +44,6 @@ public extension Site {
             self.siteName = siteName
             self.titleSeparator = titleSeparator
             self.description = description
-            self.canonicalBase = canonicalBase
             self.language = language
             self.icon = icon
             self.appleTouchIcon = appleTouchIcon

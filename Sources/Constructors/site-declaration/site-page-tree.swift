@@ -15,6 +15,8 @@ public extension Site {
         case foreignPage(host: String, page: String)
         case unknownSite(String)
         case unknownPage(String)
+        /// A page with an empty title.
+        case emptyTitle(host: String, path: String)
     }
 }
 
@@ -64,6 +66,9 @@ public extension Site.Declaring {
         for page in pages {
             guard page.host == host else {
                 throw Site.DeclarationError.foreignPage(host: host, page: page.pageKey.rawValue)
+            }
+            guard !page.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                throw Site.DeclarationError.emptyTitle(host: host, path: page.href)
             }
             guard byPath[page.path] == nil else {
                 throw Site.DeclarationError.duplicatePath(host: host, path: page.href)
@@ -129,7 +134,8 @@ public extension Site.Declaring {
         derived: Site.Derivations = .none,
         body: (Site.Page, RenderContext<Site.PageNode>) throws -> PageRenderOutput
     ) throws -> ArtifactTree {
-        var tree = try StaticSiteMaterializer(policy: materialization)
+        // the canonical base has one source: the declaration
+        var tree = try StaticSiteMaterializer(policy: materialization.with(canonicalBase: canonicalBase))
             .prepare(
                 try render(
                     in: environment,

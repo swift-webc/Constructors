@@ -1,3 +1,4 @@
+import Foundation
 /// Aggregate policy for the already-separated static materialization stages.
 ///
 /// This value is orchestration configuration, not a new semantic stage.
@@ -49,6 +50,7 @@ public struct StaticSiteMaterializationPolicy:
             head.map {
                 StaticDocumentDependencyIntegrationPolicy(
                     head: $0,
+                    canonicalBase: integration.canonicalBase,
                     inlineScriptPlacement: integration.inlineScriptPlacement,
                     externalScriptPlacement: integration.externalScriptPlacement
                 )
@@ -116,5 +118,19 @@ public struct StaticSiteMaterializationPolicy:
 
         self.serialization =
             serialization
+    }
+}
+
+public extension StaticSiteMaterializationPolicy {
+    /// The same policy with the site's canonical base for head integration.
+    func with(
+        canonicalBase: URL
+    ) -> Self {
+        Self(
+            documents: documents,
+            dependencies: dependencies,
+            integration: integration.with(canonicalBase: canonicalBase),
+            serialization: serialization
+        )
     }
 }

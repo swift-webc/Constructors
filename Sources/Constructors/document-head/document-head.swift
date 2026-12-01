@@ -28,6 +28,9 @@ public extension Site {
         /// The default Open Graph image.
         public var image: StructuredContent.AssetKey?
         public var openGraph: Bool
+        /// `<meta name="text-scale" content="scale">`: the page follows the
+        /// OS text size. Safe when no stylesheet sets `font-size` on `html`.
+        public var textScale: Bool
 
         public init(
             siteName: String,
@@ -39,7 +42,8 @@ public extension Site {
             manifest: StructuredContent.AssetKey? = nil,
             themeColor: ThemeColor? = nil,
             image: StructuredContent.AssetKey? = nil,
-            openGraph: Bool = true
+            openGraph: Bool = true,
+            textScale: Bool = true
         ) {
             self.siteName = siteName
             self.titleSeparator = titleSeparator
@@ -51,6 +55,7 @@ public extension Site {
             self.themeColor = themeColor
             self.image = image
             self.openGraph = openGraph
+            self.textScale = textScale
         }
 
         /// Assets the head links to on every page; they are exported even when

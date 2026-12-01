@@ -124,6 +124,10 @@ extension StaticDocumentDependencyIntegrator {
             append(HTMLElement("link", attrs: ["rel": "manifest", "href": try href(manifest)], children: []))
         }
 
+        if site.textScale {
+            append(HTML.meta(["name": "text-scale", "content": "scale"]))
+        }
+
         if let color = site.themeColor {
             append(HTML.meta(["name": "theme-color", "content": color.hex]))
         }

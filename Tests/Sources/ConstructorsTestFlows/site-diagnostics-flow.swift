@@ -79,6 +79,24 @@ extension ConstructorsFlowSuite {
             }
 
             Step(
+                "an asset only scripts name is a notice once the tree is content-addressed"
+            ) {
+                var tree = try FixtureDiagnosed.tree(in: .test)
+                try tree.add(.asset(.bytes(Data([1]), extension: "png")), as: .file(.init(rawPath: "assets/images/late.png")))
+                try tree.add(.asset(.bytes(Data("load('/assets/images/late.png')".utf8), extension: "js")), as: .file(.init(rawPath: "assets/js/late.js")))
+                try Expect.true(
+                    !FixtureDiagnosed.diagnose(tree, in: .test).contains { $0.rule == .scriptOnlyAsset },
+                    "diagnostics.script-only.off"
+                )
+
+                try tree.addressAssetsByContent()
+                let notices = FixtureDiagnosed.diagnose(tree, in: .test).filter { $0.rule == .scriptOnlyAsset }
+                try Expect.equal(notices.count, 1, "diagnostics.script-only.count")
+                try Expect.equal(notices.first?.severity, .notice, "diagnostics.script-only.notice")
+                try Expect.true(notices.first?.message.hasPrefix("/assets/images/late.png") == true, "diagnostics.script-only.path")
+            }
+
+            Step(
                 "a link to a page the build leaves out fails the public build"
             ) {
                 do {

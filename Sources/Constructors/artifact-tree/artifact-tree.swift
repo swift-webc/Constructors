@@ -32,16 +32,47 @@ public struct ArtifactTree:
         public let key: ArtifactKey
         public let path: StandardPath
         public let artifact: Artifact
+        /// How the entry's URL relates to its bytes. `.contentAddressed`
+        /// entries carry a digest of their bytes in their path (added by
+        /// `addressAssetsByContent()`, or planned by a profile that hashes
+        /// asset names): their bytes never change at that path, so a server
+        /// may cache them as `immutable`. Everything else is `.plain`.
+        public let addressing: ArtifactAddressing
+        /// Bytes that replace `artifact`'s rendering: a document whose asset
+        /// references `addressAssetsByContent()` rewrote. `bytes(for:)` is
+        /// the authority for what the entry serves.
+        let rewritten: Data?
+
+        init(
+            key: ArtifactKey,
+            path: StandardPath,
+            artifact: Artifact,
+            addressing: ArtifactAddressing = .plain,
+            rewritten: Data? = nil
+        ) {
+            self.key = key
+            self.path = path
+            self.artifact = artifact
+            self.addressing = addressing
+            self.rewritten = rewritten
+        }
+
+        /// The entry's path carries a digest of its bytes (`addressing`).
+        public var isContentAddressed: Bool {
+            addressing == .contentAddressed
+        }
     }
 
     public let profile: ArtifactPathProfile
     public let render: ArtifactRenderProfile
 
     /// Entries in insertion order.
-    public private(set) var entries: [Entry] = []
+    public internal(set) var entries: [Entry] = []
+    /// What `addressAssetsByContent()` did, once it has run.
+    public internal(set) var contentAddressing: ArtifactContentAddressingReport?
     private var positions: [ArtifactKey: Int] = [:]
     private var owners: [String: ArtifactKey] = [:]
-    private var cache = ArtifactBytesCache()
+    var cache = ArtifactBytesCache()
 
     public init(
         profile: ArtifactPathProfile = .standard,
@@ -56,6 +87,15 @@ public struct ArtifactTree:
     public mutating func add(
         _ artifact: Artifact,
         as key: ArtifactKey
+    ) throws -> StandardPath {
+        try add(artifact, as: key, addressing: .plain)
+    }
+
+    @discardableResult
+    mutating func add(
+        _ artifact: Artifact,
+        as key: ArtifactKey,
+        addressing: ArtifactAddressing
     ) throws -> StandardPath {
         guard positions[key] == nil else {
             throw ArtifactTreeError.duplicateKey(key)
@@ -77,7 +117,7 @@ public struct ArtifactTree:
 
         owners[rendered] = key
         positions[key] = entries.count
-        entries.append(.init(key: key, path: path, artifact: artifact))
+        entries.append(.init(key: key, path: path, artifact: artifact, addressing: addressing))
         cache = ArtifactBytesCache()
         return path
     }
@@ -114,12 +154,17 @@ public struct ArtifactTree:
         return rendered
     }
 
-    /// The artifact's bytes, made once.
+    /// The artifact's bytes, made once (a document's rewritten bytes once
+    /// `addressAssetsByContent()` has run).
     public func bytes(
         for key: ArtifactKey
     ) throws -> Data {
         guard let entry = entry(key) else {
             throw ArtifactTreeError.unresolvedLink(key)
+        }
+
+        if let rewritten = entry.rewritten {
+            return rewritten
         }
 
         return try cache.value(for: key) {
@@ -184,7 +229,7 @@ extension ArtifactTree: StructuredContentURLResolving {
     }
 }
 
-private final class ArtifactBytesCache:
+final class ArtifactBytesCache:
     @unchecked Sendable
 {
     private let lock = NSLock()

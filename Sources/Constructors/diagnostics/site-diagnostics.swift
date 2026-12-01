@@ -79,6 +79,10 @@ public extension Site {
         /// A link to another spelling of a page (`/contact` for
         /// `/contact.html`): it costs a redirect.
         public static let redirectedLink: Self = "link.redirected"
+        /// An asset named only in scripts, never by HTML or CSS: once the
+        /// tree is content-addressed it is still loaded at its plain path,
+        /// which revalidates (`ArtifactContentAddressingReport.scriptOnly`).
+        public static let scriptOnlyAsset: Self = "asset.script_only"
     }
 
     /// Per-site diagnostics settings: severities that differ from the
@@ -135,6 +139,7 @@ public extension Site {
             .unreachableInBuild: .error,
             .brokenLink: .warning,
             .redirectedLink: .warning,
+            .scriptOnlyAsset: .notice,
         ]
 
         func severity(
@@ -289,6 +294,11 @@ public extension Site.Declaring {
 
         for page in visible where page.listing == .listed && !page.path.isEmpty && inbound[page.href, default: 0] == 0 {
             report(.orphan, page.href, "no other page in this build links here")
+        }
+
+        // assets only scripts name: served at their plain path, not content-addressed
+        for path in tree.contentAddressing?.scriptOnly ?? [] {
+            report(.scriptOnlyAsset, nil, "\(path) is named only in scripts, so it loads at its plain path")
         }
 
         // exceptions

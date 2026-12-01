@@ -43,6 +43,7 @@ enum ConstructorsFlowSuite:
         staticEndToEndMaterialization,
         artifactTree,
         artifactTreeSources,
+        artifactContentAddressing,
         siteDeclaration,
         siteDiagnostics,
     ]

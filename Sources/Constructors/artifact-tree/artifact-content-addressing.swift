@@ -200,7 +200,14 @@ final class ContentAddressingPass {
             case .document:
                 documents.append(index)
             case .text:
-                continue
+                // generated text files: a stylesheet or script added as text
+                // (a site's merged CSS, component runtimes) is an asset by its
+                // extension; robots.txt, sitemap.xml, llms.txt have none of
+                // the asset extensions and stay untouched
+                if policy.extensions.contains(ext), ext != "html", ext != "htm" {
+                    candidates.append(index)
+                    candidateSet.insert(index)
+                }
             case .asset where tree.profile.hashesAssetNames:
                 markedInPlace.append(index)
             case .stylesheet, .script, .asset, .file:

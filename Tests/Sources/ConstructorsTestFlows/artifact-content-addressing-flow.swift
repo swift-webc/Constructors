@@ -59,6 +59,36 @@ extension ConstructorsFlowSuite {
             }
 
             Step(
+                "a stylesheet or script added as text (generated) is an asset by its extension"
+            ) {
+                var tree = ArtifactTree()
+                let page = HTMLDocument(
+                    attributes: .empty,
+                    head: [
+                        HTML.title("Generated"),
+                        HTML.link(.stylesheet(href: "/assets/css/merged.css?v=0.3.0")),
+                    ],
+                    body: [
+                        HTML.script(src: "/assets/js/runtime.js?v=0.3.0", defer: true),
+                    ]
+                )
+                try tree.add(.document(page), as: .document(try SiteRoute(parsingPath: "/")))
+                try tree.add(.text("body { color: red; }\n"), as: .text(StandardPath(rawPath: "assets/css/merged.css")))
+                try tree.add(.text("console.log(1);\n"), as: .text(StandardPath(rawPath: "assets/js/runtime.js")))
+                try tree.add(.text("User-agent: *\n"), as: .text(StandardPath(rawPath: "robots.txt")))
+
+                let report = try tree.addressAssetsByContent()
+                let css = try Expect.notNil(report.paths["/assets/css/merged.css"], "content-addressing.text-css")
+                let js = try Expect.notNil(report.paths["/assets/js/runtime.js"], "content-addressing.text-js")
+                try Expect.true(report.paths["/robots.txt"] == nil, "content-addressing.text-robots-plain")
+
+                let html = try ContentAddressingFixture.text(tree, "index.html")
+                try Expect.true(html.contains("href=\"\(css)\""), "content-addressing.text-css-reference")
+                try Expect.true(html.contains("src=\"\(js)\""), "content-addressing.text-js-reference")
+                try Expect.true(!html.contains("?v="), "content-addressing.text-version-dropped")
+            }
+
+            Step(
                 "assets get a hashed entry next to the plain one, marked content-addressed"
             ) {
                 var tree = try ContentAddressingFixture.tree()

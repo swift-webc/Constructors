@@ -136,6 +136,8 @@ public extension Site.Declaring {
         body: (Site.Page, RenderContext<Site.PageNode>) throws -> PageRenderOutput
     ) throws -> ArtifactTree {
         // the canonical base has one source: the declaration
+        let organization = profile.map { $0.structuredData(base: canonicalBase).rendered(pretty: false) }
+
         var tree = try StaticSiteMaterializer(policy: materialization.with(canonicalBase: canonicalBase))
             .prepare(
                 try render(
@@ -143,11 +145,18 @@ public extension Site.Declaring {
                     policy: rendering
                 ) { page, context in
                     let output = try body(page, context)
-                    guard isNoindex(page, in: environment), !output.head.noindex else {
+                    let addsOrganization = organization != nil && (page.path.isEmpty || output.head.organization)
+                    let addsNoindex = isNoindex(page, in: environment) && !output.head.noindex
+                    guard addsOrganization || addsNoindex else {
                         return output
                     }
                     var head = output.head
-                    head.noindex = true
+                    if addsNoindex {
+                        head.noindex = true
+                    }
+                    if addsOrganization, let organization {
+                        head.structuredData.insert(organization, at: 0)
+                    }
                     return PageRenderOutput(
                         document: output.document,
                         styles: output.styles,

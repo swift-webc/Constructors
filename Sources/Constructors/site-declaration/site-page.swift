@@ -137,6 +137,10 @@ public extension Site {
         /// Every page, in declaration order. Parents come from paths: a page's
         /// parent is the page whose path is its path minus the last segment.
         static var pages: [Site.Page] { get }
+        /// The organization behind the site (`Site.Profile`): JSON-LD,
+        /// `facts.json` and the profile part of `llms.txt` derive from it.
+        /// Defaults to none.
+        static var profile: Site.Profile? { get }
     }
 }
 

@@ -18,6 +18,8 @@ public extension Site {
         public var robots: Bool
         /// `llms.txt`, when set.
         public var llms: LLMs?
+        /// `facts.json` from the site's profile (when it declares one).
+        public var facts: Bool
 
         /// How `llms.txt` is laid out.
         public struct LLMs:
@@ -37,20 +39,22 @@ public extension Site {
         public init(
             sitemap: Bool = false,
             robots: Bool = false,
-            llms: LLMs? = nil
+            llms: LLMs? = nil,
+            facts: Bool = false
         ) {
             self.sitemap = sitemap
             self.robots = robots
             self.llms = llms
+            self.facts = facts
         }
 
         public static let none = Derivations()
 
-        /// Sitemap, robots and `llms.txt`.
+        /// Sitemap, robots, `llms.txt` and, with a profile, `facts.json`.
         public static func standard(
             llms: LLMs = .init()
         ) -> Derivations {
-            Derivations(sitemap: true, robots: true, llms: llms)
+            Derivations(sitemap: true, robots: true, llms: llms, facts: true)
         }
     }
 }
@@ -124,10 +128,15 @@ public extension Site.Declaring {
                         description: head?.description ?? home?.summary,
                         pages: listed.filter { !$0.path.isEmpty },
                         url: url,
-                        layout: llms
+                        layout: llms,
+                        preamble: profile?.llmsSections(url: url) ?? ""
                     )
                 )
             )
+        }
+
+        if derivations.facts, let profile {
+            files.append((StandardPath(rawPath: "facts.json"), profile.factsJSON(site: root + "/")))
         }
 
         return files
@@ -163,7 +172,8 @@ public extension Site {
             return out
         }
 
-        /// The llmstxt.org layout: `# name`, `> description`, then one `##`
+        /// The llmstxt.org layout: `# name`, `> description`, the `preamble`
+        /// (the profile's sections), then one `##`
         /// list per top-level section (its own page first), with top-level
         /// pages outside sections under `layout.pagesTitle`.
         public static func llms(
@@ -171,7 +181,8 @@ public extension Site {
             description: String?,
             pages: [Site.Page],
             url: (Site.Page) -> String,
-            layout: Derivations.LLMs
+            layout: Derivations.LLMs,
+            preamble: String = ""
         ) -> String {
             func line(_ page: Site.Page) -> String {
                 "- [\(page.title)](\(url(page)))" + (page.summary.map { ": \($0)" } ?? "")
@@ -187,6 +198,9 @@ public extension Site {
             if let description, !description.isEmpty {
                 out += "\n> \(description)\n"
             }
+
+            // the organization (about, services) before the page lists
+            out += preamble
 
             if !loose.isEmpty {
                 out += "\n## \(layout.pagesTitle)\n\n" + loose.map(line).joined(separator: "\n") + "\n"

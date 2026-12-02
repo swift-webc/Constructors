@@ -132,6 +132,18 @@ extension StaticDocumentDependencyIntegrator {
             append(HTML.meta(["name": "theme-color", "content": color.hex]))
         }
 
+        // JSON-LD is serialized with `<` escaped (`Site.Profile.JSON`), so
+        // the raw text can't close the script early
+        for document in page.structuredData {
+            nodes.append(
+                HTMLElement(
+                    "script",
+                    attrs: ["type": "application/ld+json"],
+                    children: [HTML.raw(document)]
+                )
+            )
+        }
+
         document.head = nodes + document.head
 
         // the site's language replaces one a page wrote (no duplicate `lang`)

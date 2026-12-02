@@ -77,17 +77,27 @@ public struct DocumentHead:
     public var image: StructuredContent.AssetKey?
     /// Keep the page out of search indexes.
     public var noindex: Bool
+    /// Carry the site profile's JSON-LD (organization, people, services).
+    /// The home page always does when the site declares a profile.
+    public var organization: Bool
+    /// JSON-LD documents rendered as `<script type="application/ld+json">`;
+    /// the profile's graph is added here by the site build.
+    public var structuredData: [String]
 
     public init(
         title: String? = nil,
         description: String? = nil,
         image: StructuredContent.AssetKey? = nil,
-        noindex: Bool = false
+        noindex: Bool = false,
+        organization: Bool = false,
+        structuredData: [String] = []
     ) {
         self.title = title
         self.description = description
         self.image = image
         self.noindex = noindex
+        self.organization = organization
+        self.structuredData = structuredData
     }
 
     public var assets: [StructuredContent.AssetKey] {

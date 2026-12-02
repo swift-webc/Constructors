@@ -211,7 +211,7 @@ extension ConstructorsFlowSuite {
                     derived: .standard()
                 ) { page, _ in
                     PageRenderOutput(
-                        document: HTMLDocument(attributes: .empty, head: [], body: [HTML.text(page.title)]),
+                        document: HTMLDocument(attributes: .empty, head: [HTML.meta(["charset": "utf-8"]), HTML.title(page.title)], body: [HTML.text(page.title)]),
                         head: DocumentHead(organization: page.path == ["contact"])
                     )
                 }
@@ -224,6 +224,12 @@ extension ConstructorsFlowSuite {
                         && html.contains("{\"@context\":\"https://schema.org\",\"@graph\":[")
                 }
                 try Expect.true(hasGraph(try Expect.notNil(try text("index.html"), "build.home")), "build.home.ld")
+                let home = try Expect.notNil(try text("index.html"), "build.home")
+                let charset = try Expect.notNil(home.range(of: "<meta charset"), "build.home.charset")
+                try Expect.true(home.distance(from: home.startIndex, to: charset.lowerBound) < 1024, "build.head.charset-first")
+                let headEnd = try Expect.notNil(home.range(of: "</head>"), "build.home.head-end")
+                let ld = try Expect.notNil(home.range(of: "application/ld+json"), "build.home.ld-position")
+                try Expect.true(home[ld.upperBound..<headEnd.lowerBound].contains("</script>") && !home[ld.upperBound..<headEnd.lowerBound].contains("<meta"), "build.head.ld-last")
                 try Expect.true(hasGraph(try Expect.notNil(try text("contact.html"), "build.contact")), "build.contact.ld")
                 try Expect.true(!(try Expect.notNil(try text("other/index.html"), "build.other").contains("ld+json")), "build.other.no-ld")
 

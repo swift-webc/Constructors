@@ -133,18 +133,25 @@ extension StaticDocumentDependencyIntegrator {
         }
 
         // JSON-LD is serialized with `<` escaped (`Site.Profile.JSON`), so
-        // the raw text can't close the script early
-        for document in page.structuredData {
-            nodes.append(
-                HTMLElement(
-                    "script",
-                    attrs: ["type": "application/ld+json"],
-                    children: [HTML.raw(document)]
-                )
+        // the raw text can't close the script early. It goes last in the
+        // head: it can be kilobytes, and nothing in the head depends on it.
+        let structuredData: HTMLFragment = page.structuredData.map { document in
+            HTMLElement(
+                "script",
+                attrs: ["type": "application/ld+json"],
+                children: [HTML.raw(document)]
             )
         }
 
-        document.head = nodes + document.head
+        // `<meta charset>` must sit within the first 1024 bytes: the page's
+        // own goes first, before everything generated here
+        let isCharset: (any HTMLNode) -> Bool = { node in
+            guard let element = node as? HTMLElement else { return false }
+            return element.tag == "meta" && element.attrs.value(for: "charset") != nil
+        }
+        let charset = document.head.filter(isCharset)
+        let rest = document.head.filter { !isCharset($0) }
+        document.head = charset + nodes + rest + structuredData
 
         // the site's language replaces one a page wrote (no duplicate `lang`)
         document.attributes.html.set("lang", site.language)

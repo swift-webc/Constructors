@@ -568,6 +568,8 @@ public extension Site.Profile {
             case press
             case partnership
             case education
+            /// A versioned release (`releaseEvents`).
+            case release
             case other
         }
 

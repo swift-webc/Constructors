@@ -137,6 +137,33 @@ extension ConstructorsFlowSuite {
             }
 
             Step(
+                "releases map to events by level: inception, major, minor"
+            ) {
+                let releases = [
+                    Profile.Release(major: 0, minor: 1, patch: 0, date: "2025-01-10", title: "First"),
+                    Profile.Release(major: 0, minor: 1, patch: 1, date: "2025-02-01", title: "Fix"),
+                    Profile.Release(major: 0, minor: 2, patch: 0, date: "2025-06-01", title: "Second"),
+                    Profile.Release(major: 1, minor: 0, patch: 0, date: "2026-01-01", title: "Stable"),
+                ]
+                try Expect.equal(Profile.levels(of: releases[0], among: releases), [.inception, .minor], "release.levels.first")
+                try Expect.equal(Profile.levels(of: releases[1], among: releases), [.patch], "release.levels.patch")
+                try Expect.equal(Profile.levels(of: releases[3], among: releases), [.major], "release.levels.major")
+
+                let events = Profile.releaseEvents(
+                    releases,
+                    product: "docs",
+                    levels: [.inception, .major],
+                    source: .owner("Ada"),
+                    verified: "2026-11-01"
+                ) { release, levels in
+                    levels.contains(.inception) ? "Launched (\(release.version))" : "\(release.version): \(release.title)"
+                }
+                try Expect.equal(events.map(\.id), ["docs-1.0.0", "docs-0.1.0"], "release.events.filtered")
+                try Expect.equal(events.map(\.title), ["1.0.0: Stable", "Launched (0.1.0)"], "release.events.titles")
+                try Expect.true(events.allSatisfy { $0.kind == .release && $0.provenance.visibility.contains(.news) && !$0.provenance.visibility.contains(.timeline) }, "release.events.news")
+            }
+
+            Step(
                 "stale statements are the ones checked longer ago than the review age"
             ) {
                 let profile = try Expect.notNil(FixtureProfiled.profile, "profile")

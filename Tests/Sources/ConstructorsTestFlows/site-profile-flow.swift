@@ -41,7 +41,8 @@ private enum FixtureProfiled: Site.Declaring {
                 ],
                 founded: .init("2023-05", .url(register), verified: checked),
                 areaServed: .init(["Sampletown", "Elsewhere"], .owner("Ada"), verified: checked),
-                profiles: .init([URL(string: "https://social.example/studio")!], .owner("Ada"), verified: checked)
+                profiles: .init([URL(string: "https://social.example/studio")!], .owner("Ada"), verified: checked),
+                map: .init(URL(string: "https://maps.example/?cid=1")!, .owner("Ada"), verified: checked)
             ),
             people: [
                 .init(id: "ada", name: "Ada Example", role: "Co-founder", founder: true, .init(.owner("Ada"), verified: checked)),
@@ -112,7 +113,7 @@ extension ConstructorsFlowSuite {
                     [
                         "identity.name", "identity.description", "identity.founded", "identity.address",
                         "identity.telephone", "identity.identifier.reg", "identity.identifier.tax",
-                        "identity.area-served", "identity.profiles",
+                        "identity.area-served", "identity.profiles", "identity.map",
                         "person.ada", "person.bo",
                         "service.consult", "service.secret",
                         "event.start", "event.later",
@@ -155,6 +156,7 @@ extension ConstructorsFlowSuite {
                 try Expect.true(graph.contains("\"@id\":\"https://profiled.example/#organization\""), "ld.organization-id")
                 try Expect.true(graph.contains("\"logo\":\"https://profiled.example/assets/logo.png\""), "ld.logo-absolute")
                 try Expect.true(graph.contains("\"foundingDate\":\"2023-05\""), "ld.founded")
+                try Expect.true(graph.contains("\"hasMap\":\"https://maps.example/?cid=1\""), "ld.map")
                 try Expect.true(graph.contains("\"founder\":[{\"@id\":\"https://profiled.example/#person-ada\"}]"), "ld.founder")
                 try Expect.true(graph.contains("\"url\":\"https://profiled.example/consult/\""), "ld.service-page")
                 try Expect.true(!graph.contains("<"), "ld.no-angle-bracket")

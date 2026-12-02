@@ -164,6 +164,7 @@ public extension Site.Profile {
         add("identity.area-served", identity.areaServed) { "\(labels.areaServed): \($0.joined(separator: ", "))" }
         add("identity.languages", identity.languages) { "\(labels.languages): \($0.joined(separator: ", "))" }
         add("identity.profiles", identity.profiles) { "\(labels.profiles): \($0.map(\.absoluteString).joined(separator: ", "))" }
+        add("identity.map", identity.map) { "\(labels.map): \($0.absoluteString)" }
         add("identity.topics", identity.topics) { "\(labels.topics): \($0.joined(separator: ", "))" }
 
         for person in people {
@@ -301,6 +302,7 @@ public extension Site.Profile {
             ("identifier", identifiers.isEmpty ? nil : .array(identifiers)),
             ("founder", founders.isEmpty ? nil : .array(founders)),
             ("sameAs", strings(identity.profiles?.visible(in: scope)?.map(\.absoluteString))),
+            ("hasMap", identity.map?.visible(in: scope).map { .string($0.absoluteString) }),
             ("hasOfferCatalog", offers.isEmpty ? nil : .object([
                 ("@type", .string("OfferCatalog")),
                 ("name", .string(labels.services)),
@@ -357,6 +359,7 @@ public extension Site.Profile {
             about.append("- \(person.name): \(person.role)")
         }
         line(labels.profiles, identity.profiles) { $0.map(\.absoluteString).joined(separator: ", ") }
+        line(labels.map, identity.map) { $0.absoluteString }
 
         var out = ""
         if !about.isEmpty {

@@ -342,6 +342,8 @@ public extension Site.Profile {
         public var languages: Sourced<[String]>?
         /// The organization's own profiles elsewhere (`sameAs`).
         public var profiles: Sourced<[URL]>?
+        /// The place on a map (a Google Maps `cid` URL): `hasMap`.
+        public var map: Sourced<URL>?
         public var topics: Sourced<[String]>?
 
         public init(
@@ -358,6 +360,7 @@ public extension Site.Profile {
             areaServed: Sourced<[String]>? = nil,
             languages: Sourced<[String]>? = nil,
             profiles: Sourced<[URL]>? = nil,
+            map: Sourced<URL>? = nil,
             topics: Sourced<[String]>? = nil
         ) {
             self.name = name
@@ -373,6 +376,7 @@ public extension Site.Profile {
             self.areaServed = areaServed
             self.languages = languages
             self.profiles = profiles
+            self.map = map
             self.topics = topics
         }
     }
@@ -563,6 +567,7 @@ public extension Site.Profile {
         public var areaServed: String
         public var languages: String
         public var profiles: String
+        public var map: String
         public var topics: String
         public var service: String
         public var services: String
@@ -580,6 +585,7 @@ public extension Site.Profile {
             areaServed: String,
             languages: String,
             profiles: String,
+            map: String,
             topics: String,
             service: String,
             services: String,
@@ -596,6 +602,7 @@ public extension Site.Profile {
             self.areaServed = areaServed
             self.languages = languages
             self.profiles = profiles
+            self.map = map
             self.topics = topics
             self.service = service
             self.services = services
@@ -614,6 +621,7 @@ public extension Site.Profile {
             areaServed: "Area served",
             languages: "Languages",
             profiles: "Profiles",
+            map: "Map",
             topics: "Topics",
             service: "Service",
             services: "Services",
@@ -632,6 +640,7 @@ public extension Site.Profile {
             areaServed: "Werkgebied",
             languages: "Talen",
             profiles: "Profielen",
+            map: "Kaart",
             topics: "Onderwerpen",
             service: "Dienst",
             services: "Diensten",

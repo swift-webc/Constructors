@@ -65,7 +65,8 @@ private enum FixtureProfiled: Site.Declaring {
                 ),
             ],
             timeline: [
-                .init(id: "later", date: "2024", kind: .milestone, title: "Later", .init(.owner("Ada"), verified: checked)),
+                .init(id: "later", date: "2024", kind: .milestone, title: "Later", .init(.owner("Ada"), verified: checked, visibility: .everywhere.adding(.news))),
+                .init(id: "news-only", date: "2025-03", kind: .press, title: "In the paper", .init(.owner("Ada"), verified: checked, visibility: [.news, "newsletter"])),
                 .init(id: "start", date: "2023-05-02", kind: .founding, title: "Registered", .init(.url(register), verified: checked)),
             ],
             claims: [
@@ -116,13 +117,23 @@ extension ConstructorsFlowSuite {
                         "identity.area-served", "identity.profiles", "identity.map",
                         "person.ada", "person.bo",
                         "service.consult", "service.secret",
-                        "event.start", "event.later",
+                        "event.start", "event.later", "event.news-only",
                         "claim.method",
                     ],
                     "statements.order"
                 )
                 let service = try Expect.notNil(profile.statements.first { $0.id == "service.consult" }, "statements.service")
                 try Expect.equal(service.statement, "Service: Consult. One session to look at the situation. (at home, online)", "statements.service.text")
+            }
+
+            Step(
+                "events go to the targets they list: news is opt-in, sites name their own"
+            ) {
+                let profile = try Expect.notNil(FixtureProfiled.profile, "profile")
+                try Expect.equal(profile.events(for: .timeline).map(\.id), ["later", "start"], "targets.timeline")
+                try Expect.equal(profile.events(for: .news).map(\.id), ["news-only", "later"], "targets.news")
+                try Expect.equal(profile.events(for: "newsletter").map(\.id), ["news-only"], "targets.custom")
+                try Expect.true(!profile.factsJSON(site: "https://profiled.example/").contains("In the paper"), "targets.not-in-facts")
             }
 
             Step(

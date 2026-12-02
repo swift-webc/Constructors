@@ -194,6 +194,15 @@ public extension Site.Profile {
         return out
     }
 
+    /// The events projected into `target`, newest first.
+    func events(
+        for target: Target
+    ) -> [Event] {
+        timeline
+            .filter { $0.provenance.visibility.contains(target) }
+            .sorted { $0.date > $1.date }
+    }
+
     /// Statements whose last check is older than `reviewAge` on `day`.
     func stale(
         on day: Day = .today()
@@ -236,7 +245,7 @@ public extension Site.Profile {
     ) -> JSON {
         let root = base.absoluteString.hasSuffix("/") ? String(base.absoluteString.dropLast()) : base.absoluteString
         let organizationID = root + "/#organization"
-        let scope: Visibility = .structuredData
+        let scope: Target = .structuredData
 
         func absolute(_ pathOrURL: String) -> String {
             pathOrURL.hasPrefix("/") ? root + pathOrURL : pathOrURL
@@ -338,7 +347,7 @@ public extension Site.Profile {
     func llmsSections(
         url: (Site.Page) -> String
     ) -> String {
-        let scope: Visibility = .llms
+        let scope: Target = .llms
         var about: [String] = []
 
         func line<Value>(_ label: String, _ sourced: Sourced<Value>?, _ text: (Value) -> String) {

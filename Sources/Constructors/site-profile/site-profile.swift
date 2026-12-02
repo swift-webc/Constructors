@@ -69,31 +69,92 @@ public extension Site.Profile {
         }
     }
 
-    /// Where a value may appear. Declared but invisible (`.none`) keeps
-    /// internal data next to public data without publishing it.
-    struct Visibility:
-        OptionSet,
+    /// A place a value can be projected into: a page section, a file, a
+    /// feed. Open-ended: a site names its own (`"newsletter"`) beside the
+    /// standard ones, and a projection reads only what lists it.
+    struct Target:
+        RawRepresentable,
         Sendable,
-        Hashable
+        Hashable,
+        ExpressibleByStringLiteral,
+        CustomStringConvertible
     {
-        public let rawValue: Int
+        public let rawValue: String
 
         public init(
-            rawValue: Int
+            rawValue: String
         ) {
             self.rawValue = rawValue
         }
 
-        /// Pages that render the profile (about page, service cards, footer).
-        public static let page = Visibility(rawValue: 1 << 0)
-        /// JSON-LD in the document head.
-        public static let structuredData = Visibility(rawValue: 1 << 1)
-        /// `facts.json`.
-        public static let facts = Visibility(rawValue: 1 << 2)
-        /// `llms.txt`.
-        public static let llms = Visibility(rawValue: 1 << 3)
+        public init(
+            stringLiteral value: String
+        ) {
+            self.rawValue = value
+        }
 
-        public static let everywhere: Visibility = [.page, .structuredData, .facts, .llms]
+        public var description: String {
+            rawValue
+        }
+
+        /// Pages that render the profile (about page, service cards, footer).
+        public static let page: Target = "page"
+        /// JSON-LD in the document head.
+        public static let structuredData: Target = "structured-data"
+        /// `facts.json`.
+        public static let facts: Target = "facts"
+        /// `llms.txt`.
+        public static let llms: Target = "llms"
+        /// The history timeline (events).
+        public static let timeline: Target = "timeline"
+        /// The news listing (events); opt-in, never part of `.everywhere`.
+        public static let news: Target = "news"
+    }
+
+    /// The targets a value may appear in. `.everywhere` is the standard
+    /// public set (page, structured data, facts, llms, timeline); news and
+    /// site-named targets are always listed explicitly; `.none` keeps
+    /// internal data next to public data without publishing it.
+    struct Visibility:
+        Sendable,
+        Hashable,
+        ExpressibleByArrayLiteral
+    {
+        public var targets: Set<Target>
+
+        public init(
+            _ targets: Set<Target>
+        ) {
+            self.targets = targets
+        }
+
+        public init(
+            arrayLiteral elements: Target...
+        ) {
+            self.targets = Set(elements)
+        }
+
+        public func contains(
+            _ target: Target
+        ) -> Bool {
+            targets.contains(target)
+        }
+
+        /// This visibility plus `extra`: `.everywhere.adding(.news)`.
+        public func adding(
+            _ extra: Target...
+        ) -> Visibility {
+            Visibility(targets.union(extra))
+        }
+
+        /// This visibility without `removed`: `.everywhere.removing(.timeline)`.
+        public func removing(
+            _ removed: Target...
+        ) -> Visibility {
+            Visibility(targets.subtracting(removed))
+        }
+
+        public static let everywhere: Visibility = [.page, .structuredData, .facts, .llms, .timeline]
         public static let none: Visibility = []
     }
 
@@ -136,9 +197,9 @@ public extension Site.Profile {
         }
 
         public func visible(
-            in visibility: Visibility
+            in target: Target
         ) -> Value? {
-            provenance.visibility.isSuperset(of: visibility) ? value : nil
+            provenance.visibility.contains(target) ? value : nil
         }
     }
 }

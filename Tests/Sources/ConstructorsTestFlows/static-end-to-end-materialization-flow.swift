@@ -593,9 +593,7 @@ extension ConstructorsFlowSuite {
                                 .init(rawValue: "images/unused"),
                                 .bytes(Data([1]), extension: "png")
                             ),
-                        ],
-                        profile:
-                            .init(hashesAssetNames: true)
+                        ]
                     )
 
                 let rendered =
@@ -608,7 +606,7 @@ extension ConstructorsFlowSuite {
                     try StaticSiteMaterializer(
                         policy:
                             .init(
-                                paths: .init(hashesAssetNames: true),
+                                paths: .init(),
                                 scripts: .bundled,
                                 assets: .init(catalog: catalog, emission: .used)
                             )

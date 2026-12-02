@@ -93,8 +93,6 @@ public extension ArtifactTree {
     ///   included), `//host`, `data:`, `#fragment`-only references, paths the
     ///   tree has no asset for, `og:`/`twitter:` metadata, and `.text`
     ///   entries, XML, JSON and manifests.
-    /// - Asset entries a profile with `hashesAssetNames` already planned at a
-    ///   hashed path are marked `.contentAddressed` where they are.
     ///
     /// Deterministic: the same tree gives the same digests, paths and bytes.
     /// Running it again returns the first run's report.
@@ -108,16 +106,6 @@ public extension ArtifactTree {
 
         let pass = ContentAddressingPass(tree: self, policy: policy)
         try pass.run()
-
-        for index in pass.markedInPlace {
-            let entry = entries[index]
-            entries[index] = .init(
-                key: entry.key,
-                path: entry.path,
-                artifact: entry.artifact,
-                addressing: .contentAddressed
-            )
-        }
 
         for (index, bytes) in pass.rewrittenDocuments.sorted(by: { $0.key < $1.key }) {
             let entry = entries[index]
@@ -174,7 +162,6 @@ final class ContentAddressingPass {
     private(set) var candidates: [Int] = []
     private var candidateSet: Set<Int> = []
     private var documents: [Int] = []
-    private(set) var markedInPlace: [Int] = []
 
     private(set) var hashed: [Int: Hashed] = [:]
     private var visiting: Set<Int> = []
@@ -208,8 +195,6 @@ final class ContentAddressingPass {
                     candidates.append(index)
                     candidateSet.insert(index)
                 }
-            case .asset where tree.profile.hashesAssetNames:
-                markedInPlace.append(index)
             case .stylesheet, .script, .asset, .file:
                 if ext == "html" || ext == "htm" {
                     documents.append(index)

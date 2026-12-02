@@ -111,19 +111,5 @@ extension ConstructorsFlowSuite {
                     "artifact-tree.write.binary"
                 )
             }
-
-            Step(
-                "hash asset names on request"
-            ) {
-                var tree = ArtifactTree(profile: .init(hashesAssetNames: true))
-                let path = try tree.add(
-                    .asset(.bytes(Data("logo".utf8), extension: "png")),
-                    as: .asset(.init(rawValue: "logo"))
-                ).rendered(asRootPath: false)
-
-                try Expect.true(path.hasPrefix("assets/logo."), "artifact-tree.hash.prefix")
-                try Expect.true(path.hasSuffix(".png"), "artifact-tree.hash.extension")
-                try Expect.equal(path.count, "assets/logo.12345678.png".count, "artifact-tree.hash.length")
-            }
         }
 }

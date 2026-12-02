@@ -41,8 +41,7 @@ public struct ArtifactAssetCatalog:
             let artifact = Artifact.asset(source)
             let path = try profile.path(
                 for: .asset(key),
-                artifact: artifact,
-                bytes: { try artifact.bytes(ArtifactRenderProfile()) }
+                artifact: artifact
             )
 
             positions[key] = entries.count

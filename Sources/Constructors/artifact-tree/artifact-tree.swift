@@ -103,11 +103,9 @@ public struct ArtifactTree:
 
         try Self.check(key, artifact)
 
-        let render = render
         let path = try profile.path(
             for: key,
-            artifact: artifact,
-            bytes: { try artifact.bytes(render) }
+            artifact: artifact
         )
         let rendered = path.rendered(asRootPath: false)
 

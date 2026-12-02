@@ -20,34 +20,27 @@ public struct ArtifactPathProfile:
     /// The directory assets go under; an asset key's own segments
     /// (`images/wordmark`) follow it.
     public var assetDirectory: StandardPath
-    /// Put a short content hash in asset file names
-    /// (`wordmark.3f9a1c2e.svg`), so a changed file gets a new URL.
-    public var hashesAssetNames: Bool
-
     public init(
         document: PathLayout = .init(.remainder(route), .literal("index.html")),
         stylesheet: PathLayout = .init(.literal("assets"), .literal("css"), .file(stem: bundle, extension: "css")),
         script: PathLayout = .init(.literal("assets"), .literal("js"), .file(stem: bundle, extension: "js")),
-        assetDirectory: StandardPath = StandardPath("assets"),
-        hashesAssetNames: Bool = false
+        assetDirectory: StandardPath = StandardPath("assets")
     ) {
         self.document = document
         self.stylesheet = stylesheet
         self.script = script
         self.assetDirectory = assetDirectory
-        self.hashesAssetNames = hashesAssetNames
     }
 
     public static var standard: Self {
         .init()
     }
 
-    /// The planned path for `key`; `bytes` is only needed for hashed asset
-    /// names.
+    /// The planned path for `key` (content hashes come later, from
+    /// `ArtifactTree.addressAssetsByContent()`).
     public func path(
         for key: ArtifactKey,
-        artifact: Artifact,
-        bytes: () throws -> Data
+        artifact: Artifact
     ) throws -> StandardPath {
         var values = PathLayoutValues()
 
@@ -87,8 +80,8 @@ public struct ArtifactPathProfile:
             }
 
             let ext = source.fileExtension
-            let hash = hashesAssetNames ? "." + Self.shortHash(try bytes()) : ""
-            let name = stem + hash + (ext.isEmpty ? "" : "." + ext)
+            // content hashes in asset paths: `ArtifactTree.addressAssetsByContent()`
+            let name = stem + (ext.isEmpty ? "" : "." + ext)
 
             return Self.typed(
                 StandardPath(
@@ -111,21 +104,21 @@ public struct ArtifactPathProfile:
     public func documentPath(
         _ route: SiteRoute
     ) throws -> StandardPath {
-        try path(for: .document(route), artifact: .text(""), bytes: { Data() })
+        try path(for: .document(route), artifact: .text(""))
     }
 
     /// `assets/css/{bundle}.css` for a bundle.
     public func stylesheetPath(
         _ bundle: ArtifactBundle
     ) throws -> StandardPath {
-        try path(for: .stylesheet(bundle), artifact: .text(""), bytes: { Data() })
+        try path(for: .stylesheet(bundle), artifact: .text(""))
     }
 
     /// `assets/js/{bundle}.js` for a bundle.
     public func scriptPath(
         _ bundle: ArtifactBundle
     ) throws -> StandardPath {
-        try path(for: .script(bundle), artifact: .text(""), bytes: { Data() })
+        try path(for: .script(bundle), artifact: .text(""))
     }
 
     /// Paths in the usual `StandardPath` form: the last segment's

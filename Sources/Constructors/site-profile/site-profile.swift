@@ -391,6 +391,8 @@ public extension Site.Profile {
         public var role: String
         public var founder: Bool
         public var bio: String?
+        /// A portrait: absolute URL or a root path on the site (`/assets/…`).
+        public var image: String?
         /// Professional profiles (`sameAs`).
         public var profiles: [URL]
         public var provenance: Provenance
@@ -401,6 +403,7 @@ public extension Site.Profile {
             role: String,
             founder: Bool = false,
             bio: String? = nil,
+            image: String? = nil,
             profiles: [URL] = [],
             _ provenance: Provenance
         ) {
@@ -409,6 +412,7 @@ public extension Site.Profile {
             self.role = role
             self.founder = founder
             self.bio = bio
+            self.image = image
             self.profiles = profiles
             self.provenance = provenance
         }

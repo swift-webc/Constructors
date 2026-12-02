@@ -45,7 +45,7 @@ private enum FixtureProfiled: Site.Declaring {
                 map: .init(URL(string: "https://maps.example/?cid=1")!, .owner("Ada"), verified: checked)
             ),
             people: [
-                .init(id: "ada", name: "Ada Example", role: "Co-founder", founder: true, .init(.owner("Ada"), verified: checked)),
+                .init(id: "ada", name: "Ada Example", role: "Co-founder", founder: true, image: "/assets/ada.jpg", .init(.owner("Ada"), verified: checked)),
                 .init(id: "bo", name: "Bo Example", role: "Helper", .init(.owner("Ada"), verified: "2025-01-01")),
             ],
             services: [
@@ -157,6 +157,7 @@ extension ConstructorsFlowSuite {
                 try Expect.true(graph.contains("\"logo\":\"https://profiled.example/assets/logo.png\""), "ld.logo-absolute")
                 try Expect.true(graph.contains("\"foundingDate\":\"2023-05\""), "ld.founded")
                 try Expect.true(graph.contains("\"hasMap\":\"https://maps.example/?cid=1\""), "ld.map")
+                try Expect.true(graph.contains("\"image\":\"https://profiled.example/assets/ada.jpg\""), "ld.person-image")
                 try Expect.true(graph.contains("\"founder\":[{\"@id\":\"https://profiled.example/#person-ada\"}]"), "ld.founder")
                 try Expect.true(graph.contains("\"url\":\"https://profiled.example/consult/\""), "ld.service-page")
                 try Expect.true(!graph.contains("<"), "ld.no-angle-bracket")

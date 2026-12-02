@@ -317,6 +317,7 @@ public extension Site.Profile {
                 ("name", .string(person.name)),
                 ("jobTitle", .string(person.role)),
                 ("description", person.bio.map { .string($0) }),
+                ("image", person.image.map { .string(absolute($0)) }),
                 ("worksFor", .object([("@id", .string(organizationID))])),
                 ("sameAs", strings(person.profiles.map(\.absoluteString))),
             ])

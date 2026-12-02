@@ -520,6 +520,9 @@ public extension Site.Profile {
         public var id: String
         public var name: String
         public var summary: String
+        /// One short line for compact listings (tiles, menus); the summary
+        /// where none is given.
+        public var short: String?
         public var audience: String?
         public var formats: [Format]
         /// The price model in words when public (`Prijs op aanvraag`).
@@ -532,6 +535,7 @@ public extension Site.Profile {
             id: String,
             name: String,
             summary: String,
+            short: String? = nil,
             audience: String? = nil,
             formats: [Format] = [],
             price: String? = nil,
@@ -542,6 +546,7 @@ public extension Site.Profile {
             self.id = id
             self.name = name
             self.summary = summary
+            self.short = short
             self.audience = audience
             self.formats = formats
             self.price = price

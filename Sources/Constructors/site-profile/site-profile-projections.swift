@@ -188,7 +188,8 @@ public extension Site.Profile {
         }
 
         for claim in claims {
-            out.append(Statement(id: "claim.\(claim.id)", statement: claim.statement, provenance: claim.provenance))
+            let text = claim.title.map { "\($0): \(claim.statement)" } ?? claim.statement
+            out.append(Statement(id: "claim.\(claim.id)", statement: text, provenance: claim.provenance))
         }
 
         return out

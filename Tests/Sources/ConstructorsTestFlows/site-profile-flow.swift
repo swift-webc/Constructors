@@ -70,7 +70,7 @@ private enum FixtureProfiled: Site.Declaring {
                 .init(id: "start", date: "2023-05-02", kind: .founding, title: "Registered", .init(.url(register), verified: checked)),
             ],
             claims: [
-                .init(id: "method", statement: "We explain every step.", .init(.owner("Ada"), verified: checked)),
+                .init(id: "method", title: "Open", statement: "We explain every step.", .init(.owner("Ada"), verified: checked)),
             ]
         )
     }
@@ -124,6 +124,7 @@ extension ConstructorsFlowSuite {
                 )
                 let service = try Expect.notNil(profile.statements.first { $0.id == "service.consult" }, "statements.service")
                 try Expect.equal(service.statement, "Service: Consult. One session to look at the situation. (at home, online)", "statements.service.text")
+                try Expect.equal(profile.statements.last?.statement, "Open: We explain every step.", "statements.claim.title")
             }
 
             Step(

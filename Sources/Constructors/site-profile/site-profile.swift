@@ -610,15 +610,20 @@ public extension Site.Profile {
         Equatable
     {
         public var id: String
+        /// A short heading when the claim is shown as a block ("Een prijs
+        /// voor een doel"); part of its `facts.json` statement.
+        public var title: String?
         public var statement: String
         public var provenance: Provenance
 
         public init(
             id: String,
+            title: String? = nil,
             statement: String,
             _ provenance: Provenance
         ) {
             self.id = id
+            self.title = title
             self.statement = statement
             self.provenance = provenance
         }

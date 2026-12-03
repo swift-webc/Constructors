@@ -34,7 +34,7 @@ public extension HTML {
                 attrs.merge(.bool("async", true))
             }
 
-            return HTML.el("script", attrs) {
+            return HTML.el(.script, attrs) {
                 HTML.raw(source.render())
             }
 
@@ -66,7 +66,7 @@ public extension HTML {
                 attrs.merge(.bool("async", true))
             }
 
-            return HTML.el("script", attrs)
+            return HTML.el(.script, attrs)
         }
     }
 }

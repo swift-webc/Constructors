@@ -45,20 +45,20 @@ extension StaticDocumentDependencyIntegrator {
 
         let written = document.head.compactMap { $0 as? HTMLElement }
 
-        if written.contains(where: { $0.tag == "link" && $0.attrs.value(for: "rel") == "canonical" }) {
+        if written.contains(where: { $0.tag == .link && $0.attrs.value(for: "rel") == "canonical" }) {
             throw StaticDocumentHeadIntegrationError.writtenCanonical(route.href)
         }
-        if written.contains(where: { $0.tag == "meta" && $0.attrs.value(for: "name")?.lowercased() == "robots" }) {
+        if written.contains(where: { $0.tag == .meta && $0.attrs.value(for: "name")?.lowercased() == "robots" }) {
             throw StaticDocumentHeadIntegrationError.writtenRobots(route.href)
         }
-        let writtenMeta = Set(written.filter { $0.tag == "meta" }.flatMap { element in
+        let writtenMeta = Set(written.filter { $0.tag == .meta }.flatMap { element in
             ["name", "property"].compactMap { element.attrs.value(for: $0) }
         })
-        let writtenRel = Set(written.filter { $0.tag == "link" }.compactMap { $0.attrs.value(for: "rel") })
+        let writtenRel = Set(written.filter { $0.tag == .link }.compactMap { $0.attrs.value(for: "rel") })
 
         // a description the page wrote also feeds Open Graph
         let writtenDescription = written.first {
-            $0.tag == "meta" && $0.attrs.value(for: "name") == "description"
+            $0.tag == .meta && $0.attrs.value(for: "name") == "description"
         }?.attrs.value(for: "content")
         let description = writtenDescription ?? page.description ?? site.description
 
@@ -70,10 +70,10 @@ extension StaticDocumentDependencyIntegrator {
                 return
             }
             switch element.tag {
-            case "meta":
+            case .meta:
                 let key = element.attrs.value(for: "name") ?? element.attrs.value(for: "property")
                 if let key, writtenMeta.contains(key) { return }
-            case "link":
+            case .link:
                 if let rel = element.attrs.value(for: "rel"), writtenRel.contains(rel) { return }
             default:
                 break
@@ -81,7 +81,7 @@ extension StaticDocumentDependencyIntegrator {
             nodes.append(node)
         }
 
-        if !written.contains(where: { $0.tag == "title" }) {
+        if !written.contains(where: { $0.tag == .title }) {
             nodes.append(HTML.title(title))
         }
 
@@ -94,7 +94,7 @@ extension StaticDocumentDependencyIntegrator {
         }
 
         if let canonical {
-            append(HTMLElement("link", attrs: ["rel": "canonical", "href": canonical], children: []))
+            append(HTMLElement(.link, attrs: ["rel": "canonical", "href": canonical], children: []))
         }
 
         if site.openGraph {
@@ -113,15 +113,15 @@ extension StaticDocumentDependencyIntegrator {
         }
 
         if let icon = site.icon {
-            append(HTMLElement("link", attrs: ["rel": "icon", "href": try href(icon)], children: []))
+            append(HTMLElement(.link, attrs: ["rel": "icon", "href": try href(icon)], children: []))
         }
 
         if let touch = site.appleTouchIcon {
-            append(HTMLElement("link", attrs: ["rel": "apple-touch-icon", "href": try href(touch)], children: []))
+            append(HTMLElement(.link, attrs: ["rel": "apple-touch-icon", "href": try href(touch)], children: []))
         }
 
         if let manifest = site.manifest {
-            append(HTMLElement("link", attrs: ["rel": "manifest", "href": try href(manifest)], children: []))
+            append(HTMLElement(.link, attrs: ["rel": "manifest", "href": try href(manifest)], children: []))
         }
 
         if site.textScale {
@@ -137,7 +137,7 @@ extension StaticDocumentDependencyIntegrator {
         // head: it can be kilobytes, and nothing in the head depends on it.
         let structuredData: HTMLFragment = page.structuredData.map { document in
             HTMLElement(
-                "script",
+                .script,
                 attrs: ["type": "application/ld+json"],
                 children: [HTML.raw(document)]
             )
@@ -147,7 +147,7 @@ extension StaticDocumentDependencyIntegrator {
         // own goes first, before everything generated here
         let isCharset: (any HTMLNode) -> Bool = { node in
             guard let element = node as? HTMLElement else { return false }
-            return element.tag == "meta" && element.attrs.value(for: "charset") != nil
+            return element.tag == .meta && element.attrs.value(for: "charset") != nil
         }
         let charset = document.head.filter(isCharset)
         let rest = document.head.filter { !isCharset($0) }

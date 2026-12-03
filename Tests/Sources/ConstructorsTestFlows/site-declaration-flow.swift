@@ -321,7 +321,7 @@ extension ConstructorsFlowSuite {
                                 attributes: HTMLDocumentAttributes(html: ["lang": "nl"]),
                                 head: [HTML.meta(["name": "description", "content": "The page."])]
                                     + (writingCanonical
-                                        ? [HTMLElement("link", attrs: ["rel": "canonical", "href": "https://files.example/own"], children: [])]
+                                        ? [HTMLElement(.link, attrs: ["rel": "canonical", "href": "https://files.example/own"], children: [])]
                                         : []),
                                 body: [HTML.text(page.title)]
                             )

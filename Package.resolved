@@ -25,7 +25,7 @@
       "location" : "https://github.com/swift-dsl/CSS.git",
       "state" : {
         "branch" : "master",
-        "revision" : "75cda8f36782dc30f8aa50d66827bcc2966d86e1"
+        "revision" : "86b4d1f2ba74592f4c074ab7bcea156efb395075"
       }
     },
     {
@@ -34,7 +34,7 @@
       "location" : "https://github.com/swift-lco/Difference.git",
       "state" : {
         "branch" : "master",
-        "revision" : "e1bfbba9d1fbb182083b6a1871d7e3883f3ed091"
+        "revision" : "3dafc3991befeff8fd842df00b210a9911bc84aa"
       }
     },
     {
@@ -43,7 +43,7 @@
       "location" : "https://github.com/swift-dsl/DSL.git",
       "state" : {
         "branch" : "master",
-        "revision" : "a6620d4e06b267e6c51d0668e6d20a3cf5b9f4d4"
+        "revision" : "4d5aee923560685b5650527181182f8d079683b9"
       }
     },
     {
@@ -97,7 +97,7 @@
       "location" : "https://github.com/swift-dsl/HTML.git",
       "state" : {
         "branch" : "master",
-        "revision" : "f35bf786221edc7b949b6b7f949ca9c74c7ca4fa"
+        "revision" : "9a5d0d41b5eee98fffcf03134c6aa53f7ad9b91d"
       }
     },
     {
@@ -115,7 +115,7 @@
       "location" : "https://github.com/swift-lco/IO.git",
       "state" : {
         "branch" : "master",
-        "revision" : "41066378fe9f6a2593e02b6230f2f0c73b98f6a4"
+        "revision" : "78d43c8dde86d841a2caa34d1b3e636e579c28cf"
       }
     },
     {
@@ -151,7 +151,7 @@
       "location" : "https://github.com/swift-lco/Milieu.git",
       "state" : {
         "branch" : "master",
-        "revision" : "577ab1caa1513151b6b1d2dcff5fa857533890cd"
+        "revision" : "e2a15e195a9c058804a6a809621b2bf346de5852"
       }
     },
     {

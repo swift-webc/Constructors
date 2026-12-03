@@ -8,7 +8,7 @@ public extension HTML {
         _ sheet: CSSStyleSheet,
         options: CSSRenderOptions = CSSRenderOptions()
     ) -> any HTMLNode {
-        HTML.el("style") {
+        HTML.el(.style) {
             HTML.raw(sheet.render(options: options))
         }
     }

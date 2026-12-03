@@ -8,7 +8,7 @@
 
 //     /// Emit `<script type="application/json" id="...">…</script>` for props
 //     static func jsonProps(id: String, _ value: JSValue) -> any HTMLNode {
-//         HTML.el("script", ["type":"application/json","id": id]) {
+//         HTML.el(.script, ["type":"application/json","id": id]) {
 //             HTML.raw(value.render()) // contents are JSON, not escaped text
 //         }
 //     }

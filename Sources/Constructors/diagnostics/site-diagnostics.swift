@@ -260,13 +260,13 @@ public extension Site.Declaring {
         for (href, document) in documents {
             let elements = HTMLWalk.elements(document.body)
 
-            let headings = elements.filter { $0.tag == "h1" }.count
+            let headings = elements.filter { $0.tag == .h1 }.count
             if declared[href] != nil, headings != 1 {
                 report(.headingOne, href, "\(headings) <h1> elements")
             }
 
             var seenTargets: Set<String> = []
-            for element in elements where element.tag == "a" {
+            for element in elements where element.tag == .a {
                 guard let raw = element.attrs.value(for: "href"),
                       raw.hasPrefix("/"), !raw.hasPrefix("//")
                 else {
@@ -340,9 +340,9 @@ struct HeadReading {
 
     init(_ document: HTMLDocument) {
         let elements = HTMLWalk.elements(document.head)
-        title = elements.first { $0.tag == "title" }.map { HTMLWalk.text($0.children) }
+        title = elements.first { $0.tag == .title }.map { HTMLWalk.text($0.children) }
         description = elements.first {
-            $0.tag == "meta" && $0.attrs.value(for: "name") == "description"
+            $0.tag == .meta && $0.attrs.value(for: "name") == "description"
         }?.attrs.value(for: "content")
     }
 }

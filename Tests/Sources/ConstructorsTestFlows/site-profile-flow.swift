@@ -255,6 +255,7 @@ extension ConstructorsFlowSuite {
                 )
                 try Expect.true(llms.contains("## Services\n\n- [Consult](https://profiled.example/consult/): One session to look at the situation.\n"), "build.llms.services")
                 try Expect.true(!llms.contains("TAX") && !llms.contains("Secret"), "build.llms.hidden")
+                try Expect.true(llms.contains("## How we work\n\n- Open: We explain every step.\n"), "build.llms.approach")
             }
         }
 }

@@ -386,6 +386,13 @@ public extension Site.Profile {
             }.joined(separator: "\n") + "\n"
         }
 
+        // titled claims: how the organization works
+        let approach = claims.filter { $0.title != nil && $0.provenance.visibility.contains(scope) }
+        if !approach.isEmpty {
+            out += "\n## \(labels.approach)\n\n"
+            out += approach.map { "- \($0.title ?? ""): \($0.statement)" }.joined(separator: "\n") + "\n"
+        }
+
         return out
     }
 }

@@ -649,6 +649,8 @@ public extension Site.Profile {
         public var service: String
         public var services: String
         public var about: String
+        /// The heading for titled claims in `llms.txt` (how the organization works).
+        public var approach: String
         public var formats: [Service.Format: String]
 
         public init(
@@ -667,6 +669,7 @@ public extension Site.Profile {
             service: String,
             services: String,
             about: String,
+            approach: String,
             formats: [Service.Format: String]
         ) {
             self.name = name
@@ -684,6 +687,7 @@ public extension Site.Profile {
             self.service = service
             self.services = services
             self.about = about
+            self.approach = approach
             self.formats = formats
         }
 
@@ -703,6 +707,7 @@ public extension Site.Profile {
             service: "Service",
             services: "Services",
             about: "About",
+            approach: "How we work",
             formats: [.atHome: "at home", .onLocation: "on location", .online: "online"]
         )
 
@@ -722,6 +727,7 @@ public extension Site.Profile {
             service: "Dienst",
             services: "Diensten",
             about: "Over",
+            approach: "Werkwijze",
             formats: [.atHome: "aan huis", .onLocation: "op locatie", .online: "online"]
         )
     }

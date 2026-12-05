@@ -95,15 +95,20 @@ public extension Site {
         public var panel: @Sendable (Site.BuildReport, Site.Page) -> [any HTMLNode]
         public var page: @Sendable (Site.BuildReport) -> HTMLDocument
         public var stylesheet: CSSStyleSheet
+        /// Served as `/_build/inspector.js` and loaded deferred, when set
+        /// (copy buttons and the like).
+        public var script: String?
 
         public init(
             panel: @escaping @Sendable (Site.BuildReport, Site.Page) -> [any HTMLNode],
             page: @escaping @Sendable (Site.BuildReport) -> HTMLDocument,
-            stylesheet: CSSStyleSheet
+            stylesheet: CSSStyleSheet,
+            script: String? = nil
         ) {
             self.panel = panel
             self.page = page
             self.stylesheet = stylesheet
+            self.script = script
         }
 
         /// Where the inspector's files live.
@@ -111,6 +116,7 @@ public extension Site {
         public static let pageHref = "/_build/"
         public static let reportHref = "/_build/report.json"
         public static let stylesheetHref = "/_build/inspector.css"
+        public static let scriptHref = "/_build/inspector.js"
         /// The attribute on the panel's root: diagnostics skip what is
         /// inside it, and `build.leak` looks for it.
         public static let marker = "data-build-inspector"
@@ -224,6 +230,9 @@ public extension Site.Declaring {
 
             var inspected = document
             inspected.head.append(HTML.link(.stylesheet(href: Site.Inspection.stylesheetHref)))
+            if inspection.script != nil {
+                inspected.head.append(HTML.script(src: Site.Inspection.scriptHref, .bool("defer", true)))
+            }
             inspected.body.append(contentsOf: inspection.panel(report, page))
             tree.replace(entry.key, with: .document(inspected))
         }
@@ -241,6 +250,12 @@ public extension Site.Declaring {
             .text(inspection.stylesheet.render()),
             as: .text(StandardPath(rawPath: root + "/inspector.css"))
         )
+        if let script = inspection.script {
+            try tree.add(
+                .text(script),
+                as: .text(StandardPath(rawPath: root + "/inspector.js"))
+            )
+        }
     }
 }
 

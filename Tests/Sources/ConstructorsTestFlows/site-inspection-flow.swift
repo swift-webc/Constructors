@@ -39,7 +39,8 @@ private enum FixtureInspected: Site.Declaring {
         page: { report in
             HTMLDocument(attributes: .empty, head: [], body: [HTML.h1 { HTML.text(report.host) }])
         },
-        stylesheet: CSSStyleSheet(rules: [CSS.rule(".inspector", CSS.decl("position", "fixed"))])
+        stylesheet: CSSStyleSheet(rules: [CSS.rule(".inspector", CSS.decl("position", "fixed"))]),
+        script: "/* copy */"
     )
 
     static func tree(
@@ -76,7 +77,7 @@ extension ConstructorsFlowSuite {
             ) {
                 let tree = try FixtureInspected.tree(in: .test)
                 let paths = Set(tree.entries.map { $0.path.rendered(asRootPath: false) })
-                try Expect.true(paths.contains("_build/index.html") && paths.contains("_build/report.json") && paths.contains("_build/inspector.css"), "inspection.files")
+                try Expect.true(paths.contains("_build/index.html") && paths.contains("_build/report.json") && paths.contains("_build/inspector.css") && paths.contains("_build/inspector.js"), "inspection.files")
 
                 guard case .document(let document)? = tree.entries.first(where: { $0.path.rendered(asRootPath: false) == "about/index.html" })?.artifact else {
                     try Expect.true(false, "inspection.about-present")

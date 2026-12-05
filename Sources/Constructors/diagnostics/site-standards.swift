@@ -74,8 +74,8 @@ public extension Site {
         public let descriptionLength: Int
         /// The document's bytes.
         public let htmlBytes: Int
-        /// The document and every stylesheet, script and image it names
-        /// that the build serves, each once.
+        /// The document and every stylesheet, script and image it loads up
+        /// front (lazy images left out) that the build serves, each once.
         public let pageBytes: Int
         /// The JSON-LD `@type`s on the page.
         public let schemaTypes: [String]
@@ -461,8 +461,10 @@ extension Site.Declaring {
                 }
             }
 
-            // resources: broken, insecure, sizes
+            // resources: broken, insecure, sizes; lazy images don't load up
+            // front, so the page weight leaves them out
             var resources: [String] = []
+            var eager: Set<String> = []
             for element in head + body.map(\.element) {
                 let url: String?
                 switch element.tag {
@@ -479,6 +481,9 @@ extension Site.Declaring {
                 }
                 if local(url) {
                     resources.append(strip(url))
+                    if element.attrs.value(for: "loading") != "lazy" {
+                        eager.insert(strip(url))
+                    }
                 }
             }
             apply(.insecure, href)
@@ -499,14 +504,14 @@ extension Site.Declaring {
             }
 
             let htmlBytes = size(href) ?? document.render().utf8.count
-            let pageBytes = htmlBytes + Set(resources).compactMap(size).reduce(0, +)
+            let pageBytes = htmlBytes + eager.compactMap(size).reduce(0, +)
             apply(.htmlSize, href)
             if htmlBytes > Standards.htmlBytes {
                 report(.htmlSize, href, "the HTML is \(htmlBytes / 1000) KB (crawlers read \(Standards.htmlBytes / 1_000_000) MB)")
             }
             apply(.pageWeight, href)
             if pageBytes > Standards.pageBytes {
-                report(.pageWeight, href, "the page weighs \(pageBytes / 1000) KB with its assets (\(Standards.pageBytes / 1_000_000) MB)")
+                report(.pageWeight, href, "the page loads \(pageBytes / 1000) KB up front with its assets (\(Standards.pageBytes / 1_000_000) MB)")
             }
 
             // images
@@ -733,7 +738,10 @@ extension Site.Declaring {
     static func focusable(
         _ element: HTMLElement
     ) -> Bool {
-        if let tabindex = element.attrs.value(for: "tabindex"), Int(tabindex) ?? 0 >= 0 { return true }
+        if let tabindex = element.attrs.value(for: "tabindex"), let value = Int(tabindex) {
+            // -1: focusable by script only, not in the tab order (a honeypot)
+            return value >= 0
+        }
         switch element.tag {
         case .a: return element.attrs.value(for: "href") != nil
         case .button, .select, .textarea: return element.attrs.value(for: "disabled") == nil

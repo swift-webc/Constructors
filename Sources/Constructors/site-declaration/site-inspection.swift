@@ -85,8 +85,10 @@ public extension Site {
     /// How a build shows its inspector: a panel added to every page, the
     /// `/_build/` page and the inspector's stylesheet. Constructors builds the
     /// report and places the files; the look comes from the caller
-    /// (Components: `Site.Inspection.standard`). Applied only in builds with
-    /// `.inspection`; `build.leak` fails a build without it that has any.
+    /// (Components: `Site.Inspection.standard`). A site applies it to its
+    /// finished tree with `inspected(_:in:inspection:publicBuild:)`, which
+    /// does nothing in a build without `.inspection`; `build.leak` fails such
+    /// a build if any of it is there anyway.
     struct Inspection:
         Sendable
     {
@@ -116,6 +118,40 @@ public extension Site {
 }
 
 public extension Site.Declaring {
+    /// `tree` with the inspector, in builds with `.inspection`; otherwise
+    /// `tree` as it is. Call it on the finished tree (sources added), so
+    /// the findings are the served build's. `publicBuild` makes the public
+    /// build of the same code (the site's own `tree(in: .public)`): its
+    /// findings show what would block going live.
+    static func inspected(
+        _ tree: ArtifactTree,
+        in environment: BuildEnvironment,
+        inspection: Site.Inspection,
+        settings: Site.Diagnostics? = nil,
+        publicBuild: () throws -> ArtifactTree
+    ) throws -> ArtifactTree {
+        guard environment.has(.inspection) else {
+            return tree
+        }
+
+        let settings = settings ?? diagnostics
+        let findings = diagnose(tree, in: environment, settings: settings)
+        let publicFindings: [Site.Diagnostic]
+        do {
+            publicFindings = diagnose(try publicBuild(), in: .public, settings: settings)
+        } catch let failure as Site.DiagnosticsFailure {
+            publicFindings = failure.findings
+        }
+
+        var tree = tree
+        try addInspection(
+            inspection,
+            report: buildReport(in: environment, findings: findings, publicFindings: publicFindings, tree: tree),
+            to: &tree
+        )
+        return tree
+    }
+
     /// The report for `environment`'s build in `tree`.
     static func buildReport(
         in environment: BuildEnvironment,

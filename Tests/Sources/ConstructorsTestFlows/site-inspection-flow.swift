@@ -45,10 +45,9 @@ private enum FixtureInspected: Site.Declaring {
     static func tree(
         in environment: BuildEnvironment
     ) throws -> ArtifactTree {
-        try artifactTree(
+        let tree = try artifactTree(
             in: environment,
-            materialization: .init(paths: .standard, head: Site.Head(siteName: "Inspected", language: "en")),
-            derived: .init(inspection: inspection)
+            materialization: .init(paths: .standard, head: Site.Head(siteName: "Inspected", language: "en"))
         ) { page, _ in
             PageRenderOutput(
                 document: HTMLDocument(
@@ -58,6 +57,9 @@ private enum FixtureInspected: Site.Declaring {
                 ),
                 head: DocumentHead(description: page.summary)
             )
+        }
+        return try inspected(tree, in: environment, inspection: inspection) {
+            try Self.tree(in: .public)
         }
     }
 }

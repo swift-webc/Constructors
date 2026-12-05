@@ -147,6 +147,9 @@ public extension Site {
         /// `facts.json` and the profile part of `llms.txt` derive from it.
         /// Defaults to none.
         static var profile: Site.Profile? { get }
+        /// Where the site's navigation differs from the projection of its
+        /// pages (`Site.Navigation`). Defaults to the plain projection.
+        static var navigation: Site.Navigation { get }
     }
 }
 

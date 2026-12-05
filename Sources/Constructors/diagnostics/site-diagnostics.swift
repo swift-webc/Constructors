@@ -87,6 +87,12 @@ public extension Site {
         /// A page's Markdown alternate has nothing but headings: its content
         /// is a form or a script-filled widget without a content form.
         public static let emptyMarkdown: Self = "markdown.empty"
+        /// A navigation delta that can't apply: it names a page that is
+        /// unlisted, internal, excluded or not the site's, or it would
+        /// make a cycle.
+        public static let navigationInvalid: Self = "nav.invalid"
+        /// A navigation delta that no longer changes anything.
+        public static let navigationStale: Self = "nav.stale"
     }
 
     /// Per-site diagnostics settings: severities that differ from the
@@ -144,6 +150,8 @@ public extension Site {
             .brokenLink: .warning,
             .redirectedLink: .warning,
             .scriptOnlyAsset: .notice,
+            .navigationInvalid: .error,
+            .navigationStale: .notice,
         ]
 
         func severity(
@@ -298,6 +306,14 @@ public extension Site.Declaring {
 
         for page in visible where page.listing == .listed && !page.path.isEmpty && inbound[page.href, default: 0] == 0 {
             report(.orphan, page.href, "no other page in this build links here")
+        }
+
+        // navigation deltas
+        for issue in navigationTree(in: environment).issues {
+            switch issue.kind {
+            case .invalid: report(.navigationInvalid, issue.page, issue.message)
+            case .stale: report(.navigationStale, issue.page, issue.message)
+            }
         }
 
         // assets only scripts name: served at their plain path, not content-addressed

@@ -328,7 +328,7 @@ extension Site.Declaring {
                     && element.attrs.value(for: "type") != "module"
             }
             if !blocking.isEmpty {
-                report(.scriptBlocking, href, "\(blocking.count) blocking script\(blocking.count == 1 ? "" : "s") in <head>: \(blocking.compactMap { $0.attrs.value(for: "src") }.prefix(3).joined(separator: ", "))")
+                report(.scriptBlocking, href, "\(blocking.count) blocking script\(blocking.count == 1 ? "" : "s") in <head>: \(blocking.compactMap { $0.attrs.value(for: "src").map(shown) }.prefix(3).joined(separator: ", "))")
             }
 
             // structured data
@@ -429,7 +429,7 @@ extension Site.Declaring {
 
                 if isListed, !located.hidden, Standards.genericAnchors.contains(label),
                    located.element.attrs.value(for: "aria-label") == nil {
-                    report(.anchorGeneric, href, "link text \"\(label)\" to \(raw)")
+                    report(.anchorGeneric, href, "link text \"\(label)\" to \(shown(raw))")
                 }
 
                 if raw.contains("#") {
@@ -439,7 +439,7 @@ extension Site.Declaring {
                     let target = path.isEmpty ? href : (local(path) ? strip(path) : nil)
                     if let target, !id.isEmpty, id != "top", let ids = idsByURL[target], !ids.contains(id),
                        reportedFragments.insert(raw).inserted {
-                        report(.fragment, href, "\(raw): no element with id \"\(id)\" on \(target)")
+                        report(.fragment, href, "\(shown(raw)): no element with id \"\(id)\" on \(target)")
                     }
                 }
                 if local(raw), strip(raw) != href, !strip(raw).isEmpty {
@@ -475,7 +475,7 @@ extension Site.Declaring {
                 }
                 guard let url else { continue }
                 if url.hasPrefix("http://") {
-                    report(.insecure, href, "\(url) over http")
+                    report(.insecure, href, "\(shown(url)) over http")
                 }
                 if local(url) {
                     resources.append(strip(url))
@@ -484,7 +484,7 @@ extension Site.Declaring {
             apply(.insecure, href)
             apply(.assetBroken, href)
             for url in Set(resources).sorted() where !served.contains(url) && entryByURL[url] == nil {
-                report(.assetBroken, href, "\(url) is named but not served")
+                report(.assetBroken, href, "\(shown(url)) is named but not served")
             }
 
             apply(.assetSize, href)
@@ -514,12 +514,12 @@ extension Site.Declaring {
             apply(.imageAlt, href)
             let noAlt = images.filter { $0.element.attrs.value(for: "alt") == nil }
             if !noAlt.isEmpty {
-                report(.imageAlt, href, "\(noAlt.count) image\(noAlt.count == 1 ? "" : "s") without alt: \(noAlt.compactMap { $0.element.attrs.value(for: "src") }.prefix(3).joined(separator: ", "))")
+                report(.imageAlt, href, "\(noAlt.count) image\(noAlt.count == 1 ? "" : "s") without alt: \(noAlt.compactMap { $0.element.attrs.value(for: "src").map(shown) }.prefix(3).joined(separator: ", "))")
             }
             apply(.imageDimensions, href)
             let unsized = images.filter { $0.element.attrs.value(for: "width") == nil || $0.element.attrs.value(for: "height") == nil }
             if !unsized.isEmpty {
-                report(.imageDimensions, href, "\(unsized.count) image\(unsized.count == 1 ? "" : "s") without width and height: \(unsized.compactMap { $0.element.attrs.value(for: "src") }.prefix(3).joined(separator: ", "))")
+                report(.imageDimensions, href, "\(unsized.count) image\(unsized.count == 1 ? "" : "s") without width and height: \(unsized.compactMap { $0.element.attrs.value(for: "src").map(shown) }.prefix(3).joined(separator: ", "))")
             }
 
             // accessibility
@@ -644,6 +644,18 @@ extension Site.Declaring {
         }
         visit(nodes, hidden: false, chrome: false, inMain: false, inLabel: false)
         return out
+    }
+
+    /// A URL as a finding shows it: inline `data:` URIs by type and size,
+    /// long ones cut.
+    static func shown(
+        _ url: String
+    ) -> String {
+        if url.hasPrefix("data:") {
+            let type = url.dropFirst(5).prefix { $0 != ";" && $0 != "," }
+            return "data:\(type) (inline, \(max(1, url.utf8.count / 1000)) KB)"
+        }
+        return url.count > 120 ? String(url.prefix(117)) + "…" : url
     }
 
     /// The raw HTML strings among `nodes` (rendered blocks the DSL carries

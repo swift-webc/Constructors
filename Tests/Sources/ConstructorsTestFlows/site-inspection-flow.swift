@@ -109,6 +109,8 @@ extension ConstructorsFlowSuite {
                 try Expect.equal(report.page("/lab/")?.navigation, .internal, "report.internal")
                 try Expect.equal(report.page("/lab/")?.inBuild, true, "report.internal-in-test")
                 try Expect.true(report.publicFindings != nil, "report.public-findings")
+                try Expect.equal(Set(Site.DiagnosticRule.catalog).count, Site.DiagnosticRule.catalog.count, "report.catalog-unique")
+                try Expect.true(Site.DiagnosticRule.catalog.allSatisfy { $0.explanation != $0.rawValue }, "report.catalog-explained")
                 try Expect.true(report.publicFindings?.contains { $0.rule == .orphan && $0.page == "/support/" } == true, "report.public-orphan")
             }
 

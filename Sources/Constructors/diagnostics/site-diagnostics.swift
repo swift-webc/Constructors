@@ -192,6 +192,48 @@ public extension Site.DiagnosticRule {
     static let staleException: Self = "diagnostics.stale_exception"
 }
 
+public extension Site.DiagnosticRule {
+    /// Every rule the diagnostics run, in report order: the checks a build
+    /// passes or fails (the inspector counts passes against these).
+    static let catalog: [Self] = [
+        .buildLeak,
+        .unreachableInBuild,
+        .brokenLink,
+        .redirectedLink,
+        .orphan,
+        .duplicateTitle,
+        .duplicateDescription,
+        .missingSummary,
+        .headingOne,
+        .emptyMarkdown,
+        .navigationInvalid,
+        .navigationStale,
+        .scriptOnlyAsset,
+        .staleException,
+    ]
+
+    /// What the rule checks, in one line.
+    var explanation: String {
+        switch self {
+        case .buildLeak: return "The inspector stays out of builds without .inspection"
+        case .unreachableInBuild: return "No link points at a declared page this build leaves out"
+        case .brokenLink: return "Every link to this site reaches something the build serves"
+        case .redirectedLink: return "Links use a page's canonical spelling (no redirect)"
+        case .orphan: return "Every listed page is linked from another page"
+        case .duplicateTitle: return "Indexable pages have distinct titles"
+        case .duplicateDescription: return "Indexable pages have distinct descriptions"
+        case .missingSummary: return "Listed pages declare a summary (meta description)"
+        case .headingOne: return "Each page has exactly one h1"
+        case .emptyMarkdown: return "Each Markdown alternate has content beyond headings"
+        case .navigationInvalid: return "Navigation deltas name pages that can be in the menu"
+        case .navigationStale: return "Every navigation delta still changes something"
+        case .scriptOnlyAsset: return "Assets are referenced by HTML or CSS, not only by scripts"
+        case .staleException: return "Every declared exception still applies"
+        default: return rawValue
+        }
+    }
+}
+
 public extension Site.Declaring {
     /// The site's diagnostics settings: `.default` unless the site declares
     /// its own (exceptions with reasons, severities).

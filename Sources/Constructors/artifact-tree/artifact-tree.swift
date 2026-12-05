@@ -170,6 +170,17 @@ public struct ArtifactTree:
         }
     }
 
+    /// An entry's bytes made now and not kept (measuring every file without
+    /// holding them all in memory).
+    func uncachedBytes(
+        _ entry: Entry
+    ) throws -> Data {
+        if let rewritten = entry.rewritten {
+            return rewritten
+        }
+        return try entry.artifact.bytes(render)
+    }
+
     /// The planned files as a `PathTree`, for rendering a plan or
     /// `PathTree.difference` against an existing export.
     public var pathTree: PathTree {

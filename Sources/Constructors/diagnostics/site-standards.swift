@@ -219,9 +219,14 @@ extension Site.Declaring {
             entryByURL[url] = entry
             entryByURL[path] = entry
         }
+        // sizes without the tree's byte cache (it would keep every rendered
+        // page and asset alive), each measured once
+        var sizes: [String: Int] = [:]
         func size(_ url: String) -> Int? {
-            guard let entry = entryByURL[url] else { return nil }
-            return (try? tree.bytes(for: entry.key))?.count
+            if let known = sizes[url] { return known }
+            guard let entry = entryByURL[url], let bytes = try? tree.uncachedBytes(entry) else { return nil }
+            sizes[url] = bytes.count
+            return bytes.count
         }
         func strip(_ raw: String) -> String {
             String(raw.prefix { $0 != "#" && $0 != "?" })
@@ -234,8 +239,9 @@ extension Site.Declaring {
         // their markup (and ids) when rendered
         var idsByURL: [String: Set<String>] = [:]
         for (href, document) in documents {
-            let html = (try? entryByURL[href].map { String(decoding: try tree.bytes(for: $0.key), as: UTF8.self) }) ?? document.render()
-            idsByURL[href] = Set(matches(html, #"\s(?:id|name)="([^"]+)""#))
+            let bytes = (try? entryByURL[href].map { try tree.uncachedBytes($0) }) ?? Data(document.render().utf8)
+            sizes[href] = bytes.count
+            idsByURL[href] = Set(matches(String(decoding: bytes, as: UTF8.self), #"\s(?:id|name)="([^"]+)""#))
         }
 
         var metrics: [String: Site.PageMetrics] = [:]

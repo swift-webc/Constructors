@@ -190,7 +190,7 @@ public extension Site.Declaring {
 
         // errors fail the build; warnings and notices are for `diagnose`
         // on the finished tree (sources added)
-        let findings = diagnose(tree, in: environment, settings: diagnostics ?? Self.diagnostics)
+        let findings = diagnose(tree, in: environment, settings: diagnostics ?? Self.diagnostics, standards: false)
         if findings.contains(where: { $0.severity == .error }) {
             throw Site.DiagnosticsFailure(host: host, findings: findings)
         }

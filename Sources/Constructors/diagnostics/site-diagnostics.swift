@@ -288,17 +288,22 @@ public extension Site.Declaring {
     static func diagnose(
         _ tree: ArtifactTree,
         in environment: BuildEnvironment,
-        settings: Site.Diagnostics? = nil
+        settings: Site.Diagnostics? = nil,
+        standards: Bool = true
     ) -> [Site.Diagnostic] {
-        evaluate(tree, in: environment, settings: settings).findings
+        evaluate(tree, in: environment, settings: settings, standards: standards).findings
     }
 
     /// The diagnostics with what each check ran on (for passes) and the
     /// pages' measurements: the inspector's report.
+    /// `standards: false` runs the build rules only (the gate a build
+    /// passes); the standards are advisory and cost a render of every page,
+    /// so builds leave them to the inspector and `sites check`.
     static func evaluate(
         _ tree: ArtifactTree,
         in environment: BuildEnvironment,
-        settings: Site.Diagnostics? = nil
+        settings: Site.Diagnostics? = nil,
+        standards runStandards: Bool = true
     ) -> Site.Evaluation {
         let settings = settings ?? diagnostics
         let visible = pages(in: environment)
@@ -477,7 +482,7 @@ public extension Site.Declaring {
         }
 
         // the standards (site-standards.swift)
-        let metrics = standards(
+        let metrics = !runStandards ? [:] : standards(
             documents: documents,
             declared: declared,
             visible: visible,

@@ -230,18 +230,12 @@ extension Site.Declaring {
             raw.hasPrefix("/") && !raw.hasPrefix("//")
         }
 
+        // anchor targets from the rendered pages: some nodes only produce
+        // their markup (and ids) when rendered
         var idsByURL: [String: Set<String>] = [:]
         for (href, document) in documents {
-            var ids: Set<String> = []
-            for element in HTMLWalk.elements(document.body, skipping: Site.Inspection.marker) {
-                if let id = element.attrs.value(for: "id") { ids.insert(id) }
-                if element.tag == .a, let name = element.attrs.value(for: "name") { ids.insert(name) }
-            }
-            // ids inside raw HTML blocks (rendered strings, e.g. the bibliography)
-            for html in raw(document.body) {
-                ids.formUnion(matches(html, #"\sid="([^"]+)""#))
-            }
-            idsByURL[href] = ids
+            let html = (try? entryByURL[href].map { String(decoding: try tree.bytes(for: $0.key), as: UTF8.self) }) ?? document.render()
+            idsByURL[href] = Set(matches(html, #"\s(?:id|name)="([^"]+)""#))
         }
 
         var metrics: [String: Site.PageMetrics] = [:]

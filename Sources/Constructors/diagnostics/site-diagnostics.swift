@@ -10,6 +10,7 @@ public extension Site {
     struct Diagnostic:
         Sendable,
         Hashable,
+        Codable,
         CustomStringConvertible
     {
         public let rule: DiagnosticRule
@@ -39,6 +40,7 @@ public extension Site {
         String,
         Sendable,
         Hashable,
+        Codable,
         Comparable,
         CaseIterable
     {
@@ -93,6 +95,9 @@ public extension Site {
         public static let navigationInvalid: Self = "nav.invalid"
         /// A navigation delta that no longer changes anything.
         public static let navigationStale: Self = "nav.stale"
+        /// The inspector (`/_build/`, its panel) in a build without
+        /// `.inspection`: it would show hidden pages to the public.
+        public static let buildLeak: Self = "build.leak"
     }
 
     /// Per-site diagnostics settings: severities that differ from the
@@ -152,6 +157,7 @@ public extension Site {
             .scriptOnlyAsset: .notice,
             .navigationInvalid: .error,
             .navigationStale: .notice,
+            .buildLeak: .error,
         ]
 
         func severity(
@@ -270,7 +276,8 @@ public extension Site.Declaring {
         // content and links
         var inbound: [String: Int] = [:]
         for (href, document) in documents {
-            let elements = HTMLWalk.elements(document.body)
+            // the inspector's panel is not the page's content or its links
+            let elements = HTMLWalk.elements(document.body, skipping: Site.Inspection.marker)
 
             let headings = elements.filter { $0.tag == .h1 }.count
             if declared[href] != nil, headings != 1 {
@@ -313,6 +320,18 @@ public extension Site.Declaring {
             switch issue.kind {
             case .invalid: report(.navigationInvalid, issue.page, issue.message)
             case .stale: report(.navigationStale, issue.page, issue.message)
+            }
+        }
+
+        // the inspector only where the build has it
+        if !environment.has(.inspection) {
+            let root = Site.Inspection.root + "/"
+            for entry in tree.entries where entry.path.rendered(asRootPath: false).hasPrefix(root) {
+                report(.buildLeak, nil, "\(entry.path.rendered(asRootPath: true)) is the inspector's, in a build without .inspection")
+            }
+            for (href, document) in documents
+            where HTMLWalk.elements(document.body).contains(where: { $0.attrs.value(for: Site.Inspection.marker) != nil }) {
+                report(.buildLeak, href, "the page carries the inspector's panel in a build without .inspection")
             }
         }
 
@@ -383,12 +402,16 @@ struct HeadReading {
 /// children (groups, regions).
 enum HTMLWalk {
     static func elements(
-        _ nodes: [any HTMLNode]
+        _ nodes: [any HTMLNode],
+        skipping attribute: String? = nil
     ) -> [HTMLElement] {
         var out: [HTMLElement] = []
         func visit(_ nodes: [any HTMLNode]) {
             for node in nodes {
                 if let element = node as? HTMLElement {
+                    if let attribute, element.attrs.value(for: attribute) != nil {
+                        continue
+                    }
                     out.append(element)
                     visit(element.children)
                 } else {

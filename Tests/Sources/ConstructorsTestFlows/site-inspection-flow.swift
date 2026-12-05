@@ -1,0 +1,123 @@
+import Constructors
+import CSS
+import Foundation
+import HTML
+import Primitives
+import TestFlows
+
+/// A site with a listed page, an unlisted one, an excluded one and an
+/// internal one, inspected by a minimal panel.
+private enum FixtureInspected: Site.Declaring {
+    static let host = "inspected.example"
+
+    static let home = Site.Page(FixtureInspected.self, path: [], title: "Home", summary: "Home")
+    static let about = Site.Page(FixtureInspected.self, path: ["about"], title: "About", summary: "About us")
+    static let support = Site.Page(FixtureInspected.self, path: ["support"], title: "Support", summary: "Help")
+    static let terms = Site.Page(FixtureInspected.self, path: ["terms"], title: "Terms", summary: "Terms", listing: .unlisted)
+    static let lab = Site.Page(FixtureInspected.self, path: ["lab"], title: "Lab", summary: "Internal", audience: .internal)
+
+    static var pages: [Site.Page] {
+        [home, about, support, terms, lab]
+    }
+
+    static var navigation: Site.Navigation {
+        .init([.exclude(support, because: "in the footer")])
+    }
+
+    static let inspection = Site.Inspection(
+        panel: { report, page in
+            [
+                HTML.div([Site.Inspection.marker: "", "class": "inspector"]) {
+                    HTML.h1 { HTML.text("Inspector") }
+                    for other in report.pages {
+                        HTML.a(other.href) { HTML.text(other.title) }
+                    }
+                    HTML.p { HTML.text("\(report.findings(for: page.href).count) findings") }
+                }
+            ]
+        },
+        page: { report in
+            HTMLDocument(attributes: .empty, head: [], body: [HTML.h1 { HTML.text(report.host) }])
+        },
+        stylesheet: CSSStyleSheet(rules: [CSS.rule(".inspector", CSS.decl("position", "fixed"))])
+    )
+
+    static func tree(
+        in environment: BuildEnvironment
+    ) throws -> ArtifactTree {
+        try artifactTree(
+            in: environment,
+            materialization: .init(paths: .standard, head: Site.Head(siteName: "Inspected", language: "en")),
+            derived: .init(inspection: inspection)
+        ) { page, _ in
+            PageRenderOutput(
+                document: HTMLDocument(
+                    attributes: .empty,
+                    head: [],
+                    body: [HTML.h1 { HTML.text(page.title) }, HTML.a("/") { HTML.text("Home") }, HTML.a("/about/") { HTML.text("About") }]
+                ),
+                head: DocumentHead(description: page.summary)
+            )
+        }
+    }
+}
+
+extension ConstructorsFlowSuite {
+    static let siteInspection =
+        TestFlow(
+            "site-inspection",
+            title: "The inspector is in builds with .inspection only, reports pages and both builds' findings, and build.leak keeps it out",
+            tags: ["constructors", "site", "inspection", "diagnostics"]
+        ) {
+            Step(
+                "a test build carries the panel, /_build/ and the report"
+            ) {
+                let tree = try FixtureInspected.tree(in: .test)
+                let paths = Set(tree.entries.map { $0.path.rendered(asRootPath: false) })
+                try Expect.true(paths.contains("_build/index.html") && paths.contains("_build/report.json") && paths.contains("_build/inspector.css"), "inspection.files")
+
+                guard case .document(let document)? = tree.entries.first(where: { $0.path.rendered(asRootPath: false) == "about/index.html" })?.artifact else {
+                    try Expect.true(false, "inspection.about-present")
+                    return
+                }
+                let about = document.render()
+                try Expect.true(about.contains(Site.Inspection.marker), "inspection.panel")
+                try Expect.true(about.contains(Site.Inspection.stylesheetHref), "inspection.stylesheet-linked")
+
+                // the panel's own h1 and links don't count
+                let findings = FixtureInspected.diagnose(tree, in: .test)
+                try Expect.true(!findings.contains { $0.rule == .headingOne }, "inspection.panel-skipped")
+                try Expect.true(findings.contains { $0.rule == .orphan && $0.page == "/support/" }, "inspection.panel-links-not-inbound")
+            }
+
+            Step(
+                "the report: audience, listing, menu status, both builds' findings"
+            ) {
+                let tree = try FixtureInspected.tree(in: .test)
+                guard case .text(let json)? = tree.entry(.text(.init(rawPath: "_build/report.json")))?.artifact else {
+                    try Expect.true(false, "inspection.report-present")
+                    return
+                }
+                let report = try JSONDecoder().decode(Site.BuildReport.self, from: Data(json.utf8))
+                try Expect.equal(report.environment, "test", "report.environment")
+                try Expect.equal(report.page("/about/")?.navigation, .menu(trail: ["About"]), "report.menu")
+                try Expect.equal(report.page("/support/")?.navigation, .excluded(reason: "in the footer"), "report.excluded")
+                try Expect.equal(report.page("/terms/")?.navigation, .unlisted, "report.unlisted")
+                try Expect.equal(report.page("/lab/")?.navigation, .internal, "report.internal")
+                try Expect.equal(report.page("/lab/")?.inBuild, true, "report.internal-in-test")
+                try Expect.true(report.publicFindings != nil, "report.public-findings")
+                try Expect.true(report.publicFindings?.contains { $0.rule == .orphan && $0.page == "/support/" } == true, "report.public-orphan")
+            }
+
+            Step(
+                "a public build has none of it; build.leak catches one that does"
+            ) {
+                var tree = try FixtureInspected.tree(in: .public)
+                try Expect.true(!tree.entries.contains { $0.path.rendered(asRootPath: false).hasPrefix("_build/") }, "inspection.none-public")
+
+                try tree.add(.text("{}"), as: .text(.init(rawPath: "_build/report.json")))
+                let findings = FixtureInspected.diagnose(tree, in: .public)
+                try Expect.true(findings.contains { $0.rule == .buildLeak && $0.severity == .error }, "inspection.leak-error")
+            }
+        }
+}

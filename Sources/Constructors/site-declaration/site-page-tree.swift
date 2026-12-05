@@ -195,6 +195,33 @@ public extension Site.Declaring {
             throw Site.DiagnosticsFailure(host: host, findings: findings)
         }
 
+        // the inspector: this build's report, with the public build of the
+        // same code beside it (what would block going live)
+        if environment.has(.inspection), let inspection = derived.inspection {
+            var plain = derived
+            plain.inspection = nil
+            let publicFindings: [Site.Diagnostic]
+            do {
+                let publicTree = try artifactTree(
+                    in: .public,
+                    rendering: rendering,
+                    materialization: materialization,
+                    derived: plain,
+                    diagnostics: diagnostics,
+                    body: body
+                )
+                publicFindings = diagnose(publicTree, in: .public, settings: diagnostics ?? Self.diagnostics)
+            } catch let failure as Site.DiagnosticsFailure {
+                publicFindings = failure.findings
+            }
+
+            try addInspection(
+                inspection,
+                report: buildReport(in: environment, findings: findings, publicFindings: publicFindings, tree: tree),
+                to: &tree
+            )
+        }
+
         return tree
     }
 }

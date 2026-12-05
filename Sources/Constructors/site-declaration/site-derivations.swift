@@ -23,6 +23,9 @@ public extension Site {
         /// page, linked from its head and from `llms.txt`, and
         /// `llms-full.txt` beside `llms.txt`.
         public var markdown: MarkdownProjection?
+        /// The build inspector (`Site.Inspection`), in builds with
+        /// `.inspection` only: a panel on every page and `/_build/`.
+        public var inspection: Inspection?
 
         /// How `llms.txt` is laid out.
         public struct LLMs:
@@ -44,13 +47,15 @@ public extension Site {
             robots: Bool = false,
             llms: LLMs? = nil,
             facts: Bool = false,
-            markdown: MarkdownProjection? = nil
+            markdown: MarkdownProjection? = nil,
+            inspection: Inspection? = nil
         ) {
             self.sitemap = sitemap
             self.robots = robots
             self.llms = llms
             self.facts = facts
             self.markdown = markdown
+            self.inspection = inspection
         }
 
         public static let none = Derivations()
@@ -58,9 +63,10 @@ public extension Site {
         /// Sitemap, robots, `llms.txt` and, with a profile, `facts.json`.
         public static func standard(
             llms: LLMs = .init(),
-            markdown: MarkdownProjection? = nil
+            markdown: MarkdownProjection? = nil,
+            inspection: Inspection? = nil
         ) -> Derivations {
-            Derivations(sitemap: true, robots: true, llms: llms, facts: true, markdown: markdown)
+            Derivations(sitemap: true, robots: true, llms: llms, facts: true, markdown: markdown, inspection: inspection)
         }
     }
 }

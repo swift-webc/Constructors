@@ -1,0 +1,228 @@
+import CSS
+import Foundation
+import HTML
+import Path
+import Primitives
+
+public extension Site {
+    /// What a build looks like from the inside, for the build inspector: every
+    /// declared page with its audience, listing and place in the menu, and the
+    /// diagnostics findings of this build and of the public build of the same
+    /// code. Deterministic: no clock, no network.
+    struct BuildReport:
+        Sendable,
+        Hashable,
+        Codable
+    {
+        public struct Page:
+            Sendable,
+            Hashable,
+            Codable
+        {
+            /// Where the page sits in the menu (`Site.NavigationTree`).
+            public enum Navigation:
+                Sendable,
+                Hashable,
+                Codable
+            {
+                case home
+                /// The labels from the top level to the page.
+                case menu(trail: [String])
+                /// Left out on purpose (`Site.Navigation.exclude`).
+                case excluded(reason: String)
+                case unlisted
+                case `internal`
+            }
+
+            public let href: String
+            public let title: String
+            public let summary: String?
+            /// Route segments; the tree's nesting.
+            public let path: [String]
+            public let audience: Audience
+            public let listing: Site.Listing
+            /// Served by this build.
+            public let inBuild: Bool
+            public let noindex: Bool
+            public let markdown: Bool
+            public let navigation: Navigation
+        }
+
+        public let host: String
+        public let environment: String
+        public let pages: [Page]
+        public let findings: [Site.Diagnostic]
+        /// The public build's findings, when the report was made in another
+        /// build (what would block going live).
+        public let publicFindings: [Site.Diagnostic]?
+
+        public func page(
+            _ href: String
+        ) -> Page? {
+            pages.first { $0.href == href }
+        }
+
+        public func findings(
+            for href: String
+        ) -> [Site.Diagnostic] {
+            findings.filter { $0.page == href }
+        }
+
+        public func publicFindings(
+            for href: String
+        ) -> [Site.Diagnostic] {
+            (publicFindings ?? []).filter { $0.page == href }
+        }
+
+        /// Pretty-printed, keys sorted: `report.json`.
+        public func json() throws -> String {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+            return String(decoding: try encoder.encode(self), as: UTF8.self) + "\n"
+        }
+    }
+
+    /// How a build shows its inspector: a panel added to every page, the
+    /// `/_build/` page and the inspector's stylesheet. Constructors builds the
+    /// report and places the files; the look comes from the caller
+    /// (Components: `Site.Inspection.standard`). Applied only in builds with
+    /// `.inspection`; `build.leak` fails a build without it that has any.
+    struct Inspection:
+        Sendable
+    {
+        public var panel: @Sendable (Site.BuildReport, Site.Page) -> [any HTMLNode]
+        public var page: @Sendable (Site.BuildReport) -> HTMLDocument
+        public var stylesheet: CSSStyleSheet
+
+        public init(
+            panel: @escaping @Sendable (Site.BuildReport, Site.Page) -> [any HTMLNode],
+            page: @escaping @Sendable (Site.BuildReport) -> HTMLDocument,
+            stylesheet: CSSStyleSheet
+        ) {
+            self.panel = panel
+            self.page = page
+            self.stylesheet = stylesheet
+        }
+
+        /// Where the inspector's files live.
+        public static let root = "_build"
+        public static let pageHref = "/_build/"
+        public static let reportHref = "/_build/report.json"
+        public static let stylesheetHref = "/_build/inspector.css"
+        /// The attribute on the panel's root: diagnostics skip what is
+        /// inside it, and `build.leak` looks for it.
+        public static let marker = "data-build-inspector"
+    }
+}
+
+public extension Site.Declaring {
+    /// The report for `environment`'s build in `tree`.
+    static func buildReport(
+        in environment: BuildEnvironment,
+        findings: [Site.Diagnostic],
+        publicFindings: [Site.Diagnostic]?,
+        tree: ArtifactTree
+    ) -> Site.BuildReport {
+        let visible = Set(pages(in: environment).map(\.href))
+        let navigation = navigationTree(in: environment)
+        let markdown = Set(
+            tree.entries.compactMap { entry -> String? in
+                guard case .text = entry.key else { return nil }
+                let path = entry.path.rendered(asRootPath: true)
+                return path.hasSuffix(".md") ? path : nil
+            }
+        )
+        let byPath = Dictionary(pages.map { ($0.path, $0) }, uniquingKeysWith: { first, _ in first })
+
+        func status(_ page: Site.Page) -> Site.BuildReport.Page.Navigation {
+            if page.path.isEmpty { return .home }
+            let internalAncestor = (0...page.path.count).contains { length in
+                byPath[Array(page.path.prefix(length))]?.audience == .internal
+            }
+            if internalAncestor { return .internal }
+            if page.listing == .unlisted { return .unlisted }
+            if let reason = navigation.exclusions[page] { return .excluded(reason: reason) }
+            let trail = navigation.trail(to: page)
+            if !trail.isEmpty { return .menu(trail: trail.map(\.label)) }
+            // under an excluded page
+            return .excluded(reason: "under an excluded page")
+        }
+
+        return Site.BuildReport(
+            host: host,
+            environment: environment.identifier.rawValue,
+            pages: pages.map { page in
+                .init(
+                    href: page.href,
+                    title: page.title,
+                    summary: page.summary,
+                    path: page.path,
+                    audience: page.audience,
+                    listing: page.listing,
+                    inBuild: visible.contains(page.href),
+                    noindex: isNoindex(page, in: environment),
+                    markdown: markdown.contains(page.markdownHref),
+                    navigation: status(page)
+                )
+            },
+            findings: findings,
+            publicFindings: publicFindings
+        )
+    }
+
+    /// Adds the inspector to `tree`: the panel at the end of every declared
+    /// page's body (and the inspector's stylesheet in its head), `/_build/`,
+    /// `report.json` and `inspector.css`.
+    static func addInspection(
+        _ inspection: Site.Inspection,
+        report: Site.BuildReport,
+        to tree: inout ArtifactTree
+    ) throws {
+        let declared = Dictionary(pages.map { ($0.href, $0) }, uniquingKeysWith: { first, _ in first })
+
+        for entry in tree.entries {
+            guard case .document(let document) = entry.artifact else { continue }
+            let path = entry.path.rendered(asRootPath: true)
+            let href = path.hasSuffix("/index.html") ? String(path.dropLast("index.html".count)) : path
+            guard let page = declared[href] else { continue }
+
+            var inspected = document
+            inspected.head.append(HTML.link(.stylesheet(href: Site.Inspection.stylesheetHref)))
+            inspected.body.append(contentsOf: inspection.panel(report, page))
+            tree.replace(entry.key, with: .document(inspected))
+        }
+
+        let root = Site.Inspection.root
+        try tree.add(
+            .text(inspection.page(report).render()),
+            as: .text(StandardPath(rawPath: root + "/index.html"))
+        )
+        try tree.add(
+            .text(try report.json()),
+            as: .text(StandardPath(rawPath: root + "/report.json"))
+        )
+        try tree.add(
+            .text(inspection.stylesheet.render()),
+            as: .text(StandardPath(rawPath: root + "/inspector.css"))
+        )
+    }
+}
+
+extension ArtifactTree {
+    /// Puts `artifact` in place of `key`'s (same path, same addressing).
+    mutating func replace(
+        _ key: ArtifactKey,
+        with artifact: Artifact
+    ) {
+        guard let index = entries.firstIndex(where: { $0.key == key }) else { return }
+        let entry = entries[index]
+        entries[index] = Entry(
+            key: entry.key,
+            path: entry.path,
+            artifact: artifact,
+            addressing: entry.addressing,
+            rewritten: nil
+        )
+        cache = ArtifactBytesCache()
+    }
+}

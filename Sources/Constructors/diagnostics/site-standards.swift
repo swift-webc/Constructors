@@ -237,6 +237,10 @@ extension Site.Declaring {
                 if let id = element.attrs.value(for: "id") { ids.insert(id) }
                 if element.tag == .a, let name = element.attrs.value(for: "name") { ids.insert(name) }
             }
+            // ids inside raw HTML blocks (rendered strings, e.g. the bibliography)
+            for html in raw(document.body) {
+                ids.formUnion(matches(html, #"\sid="([^"]+)""#))
+            }
             idsByURL[href] = ids
         }
 
@@ -418,6 +422,7 @@ extension Site.Declaring {
 
             // links
             var outgoing = 0
+            var reportedFragments: Set<String> = []
             for located in body where located.element.tag == .a {
                 guard let raw = located.element.attrs.value(for: "href") else { continue }
                 let label = HTMLWalk.text(located.element.children).lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
@@ -432,7 +437,8 @@ extension Site.Declaring {
                     let path = String(parts[0])
                     let id = parts.count > 1 ? String(parts[1]) : ""
                     let target = path.isEmpty ? href : (local(path) ? strip(path) : nil)
-                    if let target, !id.isEmpty, id != "top", let ids = idsByURL[target], !ids.contains(id) {
+                    if let target, !id.isEmpty, id != "top", let ids = idsByURL[target], !ids.contains(id),
+                       reportedFragments.insert(raw).inserted {
                         report(.fragment, href, "\(raw): no element with id \"\(id)\" on \(target)")
                     }
                 }
@@ -637,6 +643,27 @@ extension Site.Declaring {
             }
         }
         visit(nodes, hidden: false, chrome: false, inMain: false, inLabel: false)
+        return out
+    }
+
+    /// The raw HTML strings among `nodes` (rendered blocks the DSL carries
+    /// as text).
+    static func raw(
+        _ nodes: [any HTMLNode]
+    ) -> [String] {
+        var out: [String] = []
+        func visit(_ nodes: [any HTMLNode]) {
+            for node in nodes {
+                if let raw = node as? HTMLRaw {
+                    out.append(raw.html)
+                } else if let element = node as? HTMLElement {
+                    visit(element.children)
+                } else {
+                    visit(HTMLWalk.wrapped(node))
+                }
+            }
+        }
+        visit(nodes)
         return out
     }
 

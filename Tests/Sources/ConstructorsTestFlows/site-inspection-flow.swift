@@ -54,7 +54,13 @@ private enum FixtureInspected: Site.Declaring {
                 document: HTMLDocument(
                     attributes: .empty,
                     head: [],
-                    body: [HTML.h1 { HTML.text(page.title) }, HTML.a("/") { HTML.text("Home") }, HTML.a("/about/") { HTML.text("About") }]
+                    body: [
+                        HTML.h1 { HTML.text(page.title) },
+                        HTML.a("/") { HTML.text("Home") },
+                        HTML.a("/about/") { HTML.text("About") },
+                        HTML.a("/about/#missing") { HTML.text("lees meer") },
+                        HTML.img(src: "/nowhere.png", alt: "", ["class": "x"]),
+                    ]
                 ),
                 head: DocumentHead(description: page.summary)
             )
@@ -123,6 +129,27 @@ extension ConstructorsFlowSuite {
                 try tree.add(.text("{}"), as: .text(.init(rawPath: "_build/report.json")))
                 let findings = FixtureInspected.diagnose(tree, in: .public)
                 try Expect.true(findings.contains { $0.rule == .buildLeak && $0.severity == .error }, "inspection.leak-error")
+            }
+
+            Step(
+                "the standards run, record what they ran on, and only warn or advise"
+            ) {
+                let tree = try FixtureInspected.tree(in: .public)
+                let evaluation = FixtureInspected.evaluate(tree, in: .public)
+                let ran = Set(evaluation.checks.map(\.rule))
+                try Expect.true(Site.DiagnosticRule.standards.allSatisfy { $0 == .napConsistent || $0 == .schemaBreadcrumb || $0 == .schemaParse || $0 == .openGraphURL || $0 == .titleFrontLoaded || ran.contains($0) }, "standards.ran")
+                try Expect.true(evaluation.checks.first { $0.rule == .titleLength }?.pages.contains("/about/") == true, "standards.applied-pages")
+                func has(_ rule: Site.DiagnosticRule) -> Bool { evaluation.findings.contains { $0.rule == rule && $0.page == "/about/" } }
+                try Expect.true(has(.fragment), "standards.fragment")
+                try Expect.true(has(.anchorGeneric), "standards.anchor-generic")
+                try Expect.true(has(.assetBroken), "standards.asset-broken")
+                try Expect.true(has(.imageDimensions), "standards.image-dimensions")
+                try Expect.true(!has(.imageAlt), "standards.empty-alt-ok")
+                try Expect.true(
+                    !evaluation.findings.contains { Site.DiagnosticRule.standards.contains($0.rule) && $0.severity == .error },
+                    "standards.never-error"
+                )
+                try Expect.equal(evaluation.metrics["/about/"]?.schemaTypes, [], "standards.metrics")
             }
         }
 }

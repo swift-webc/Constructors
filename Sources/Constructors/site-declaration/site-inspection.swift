@@ -46,6 +46,8 @@ public extension Site {
             public let noindex: Bool
             public let markdown: Bool
             public let navigation: Navigation
+            /// Measurements in this build (words, sizes, schema types).
+            public let metrics: Site.PageMetrics?
         }
 
         public let host: String
@@ -55,6 +57,9 @@ public extension Site {
         /// The public build's findings, when the report was made in another
         /// build (what would block going live).
         public let publicFindings: [Site.Diagnostic]?
+        /// What each check ran on in this build, and in the public build.
+        public let checks: [Site.CheckRun]
+        public let publicChecks: [Site.CheckRun]?
 
         public func page(
             _ href: String
@@ -141,18 +146,19 @@ public extension Site.Declaring {
         }
 
         let settings = settings ?? diagnostics
-        let findings = diagnose(tree, in: environment, settings: settings)
-        let publicFindings: [Site.Diagnostic]
+        let evaluation = evaluate(tree, in: environment, settings: settings)
+        let publicEvaluation: Site.Evaluation
         do {
-            publicFindings = diagnose(try publicBuild(), in: .public, settings: settings)
+            publicEvaluation = evaluate(try publicBuild(), in: .public, settings: settings)
         } catch let failure as Site.DiagnosticsFailure {
-            publicFindings = failure.findings
+            // a public build that fails still reports its findings
+            publicEvaluation = Site.Evaluation(findings: failure.findings, checks: [], metrics: [:])
         }
 
         var tree = tree
         try addInspection(
             inspection,
-            report: buildReport(in: environment, findings: findings, publicFindings: publicFindings, tree: tree),
+            report: buildReport(in: environment, evaluation: evaluation, publicEvaluation: publicEvaluation, tree: tree),
             to: &tree
         )
         return tree
@@ -161,8 +167,8 @@ public extension Site.Declaring {
     /// The report for `environment`'s build in `tree`.
     static func buildReport(
         in environment: BuildEnvironment,
-        findings: [Site.Diagnostic],
-        publicFindings: [Site.Diagnostic]?,
+        evaluation: Site.Evaluation,
+        publicEvaluation: Site.Evaluation?,
         tree: ArtifactTree
     ) -> Site.BuildReport {
         let visible = Set(pages(in: environment).map(\.href))
@@ -204,11 +210,14 @@ public extension Site.Declaring {
                     inBuild: visible.contains(page.href),
                     noindex: isNoindex(page, in: environment),
                     markdown: markdown.contains(page.markdownHref),
-                    navigation: status(page)
+                    navigation: status(page),
+                    metrics: evaluation.metrics[page.href]
                 )
             },
-            findings: findings,
-            publicFindings: publicFindings
+            findings: evaluation.findings,
+            publicFindings: publicEvaluation?.findings,
+            checks: evaluation.checks,
+            publicChecks: publicEvaluation?.checks
         )
     }
 

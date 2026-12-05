@@ -167,7 +167,9 @@ public extension Site {
             if environment.has(.indexed), escalatedWhenIndexed.contains(rule) {
                 return .error
             }
-            return severities[rule] ?? Self.defaults[rule] ?? .warning
+            return severities[rule]
+                ?? Self.defaults[rule]
+                ?? (Site.DiagnosticRule.advisory.contains(rule) ? .notice : .warning)
         }
     }
 
@@ -210,7 +212,7 @@ public extension Site.DiagnosticRule {
         .navigationStale,
         .scriptOnlyAsset,
         .staleException,
-    ]
+    ] + standards
 
     /// What the rule checks, in one line.
     var explanation: String {
@@ -229,6 +231,45 @@ public extension Site.DiagnosticRule {
         case .navigationStale: return "Every navigation delta still changes something"
         case .scriptOnlyAsset: return "Assets are referenced by HTML or CSS, not only by scripts"
         case .staleException: return "Every declared exception still applies"
+        case .titleLength: return "Titles are 30–65 characters"
+        case .titleFrontLoaded: return "Titles lead with the subject, not the brand"
+        case .multipleTags: return "One <title> and one meta description per page"
+        case .descriptionLength: return "Meta descriptions are 70–160 characters"
+        case .viewport: return "Pages declare a viewport"
+        case .canonicalSelf: return "Each listed page has one canonical link to itself"
+        case .sitemapConsistency: return "The sitemap lists exactly the listed pages (indexed builds)"
+        case .robotsConsistency: return "robots.txt allows crawling only in indexed builds"
+        case .openGraph: return "Open Graph title, description, image, url and type are set"
+        case .openGraphURL: return "og:url is the canonical URL"
+        case .twitterCard: return "A twitter:card is set"
+        case .headingSkip: return "The visible outline skips no heading level"
+        case .thin: return "Listed pages have 300 or more words of content"
+        case .introLength: return "The intro before the first h2 is 80 words at most"
+        case .aiGiveaways: return "No stock phrases of machine-written text"
+        case .emDash: return "No em dashes in the main content"
+        case .labelLists: return "Lists don't open every item with a bold \"Label:\""
+        case .fragment: return "Links to #anchors find their element"
+        case .anchorGeneric: return "Link text says where it goes (no \"lees meer\")"
+        case .assetBroken: return "Images, stylesheets and scripts a page names are served"
+        case .insecure: return "No resource is loaded over http"
+        case .weakInlinks: return "Listed pages are linked from more than one page"
+        case .noOutlinks: return "Listed pages link on to other pages"
+        case .schemaParse: return "Every JSON-LD block parses"
+        case .schemaOrganization: return "The home page describes the organization"
+        case .schemaBreadcrumb: return "Nested pages carry a BreadcrumbList"
+        case .imageAlt: return "Images have alt text (empty when decorative)"
+        case .imageDimensions: return "Images declare width and height"
+        case .htmlSize: return "HTML stays under the 2 MB crawl limit"
+        case .pageWeight: return "A page with its assets stays under 3 MB"
+        case .scriptBlocking: return "No render-blocking scripts in <head>"
+        case .assetSize: return "Stylesheets under 150 KB, scripts under 300 KB"
+        case .lang: return "<html> declares its language"
+        case .singleMain: return "Each page has one <main>"
+        case .controlName: return "Buttons and links have an accessible name"
+        case .formLabel: return "Form fields have a label"
+        case .tabindex: return "No positive tabindex"
+        case .ariaHiddenFocusable: return "Nothing focusable is aria-hidden"
+        case .napConsistent: return "Phone links match the declared phone number"
         default: return rawValue
         }
     }
@@ -249,6 +290,16 @@ public extension Site.Declaring {
         in environment: BuildEnvironment,
         settings: Site.Diagnostics? = nil
     ) -> [Site.Diagnostic] {
+        evaluate(tree, in: environment, settings: settings).findings
+    }
+
+    /// The diagnostics with what each check ran on (for passes) and the
+    /// pages' measurements: the inspector's report.
+    static func evaluate(
+        _ tree: ArtifactTree,
+        in environment: BuildEnvironment,
+        settings: Site.Diagnostics? = nil
+    ) -> Site.Evaluation {
         let settings = settings ?? diagnostics
         let visible = pages(in: environment)
         let declared = Dictionary(pages.map { ($0.href, $0) }, uniquingKeysWith: { first, _ in first })
@@ -285,12 +336,26 @@ public extension Site.Declaring {
             )
         }
 
+        // what each check ran on: pages, or the site as a whole
+        var applied: [Site.DiagnosticRule: Set<String>] = [:]
+        var siteChecks: Set<Site.DiagnosticRule> = []
+        func apply(_ rule: Site.DiagnosticRule, _ page: String) {
+            applied[rule, default: []].insert(page)
+        }
+        func applySite(_ rule: Site.DiagnosticRule) {
+            siteChecks.insert(rule)
+        }
+
         let indexable = documents.filter { entry in
             guard let page = declared[entry.href] else { return false }
             return environment.has(.indexed) && page.listing == .listed
         }
 
         // titles and descriptions
+        for entry in indexable {
+            apply(.duplicateTitle, entry.href)
+            apply(.duplicateDescription, entry.href)
+        }
         let readings = documents.map { entry in
             (href: entry.href, head: HeadReading(entry.document))
         }
@@ -311,8 +376,11 @@ public extension Site.Declaring {
         }
 
         // declaration
-        for page in visible where page.listing == .listed && (page.summary ?? "").isEmpty {
-            report(.missingSummary, page.href, "listed page without a summary")
+        for page in visible where page.listing == .listed {
+            apply(.missingSummary, page.href)
+            if (page.summary ?? "").isEmpty {
+                report(.missingSummary, page.href, "listed page without a summary")
+            }
         }
 
         // content and links
@@ -322,8 +390,14 @@ public extension Site.Declaring {
             let elements = HTMLWalk.elements(document.body, skipping: Site.Inspection.marker)
 
             let headings = elements.filter { $0.tag == .h1 }.count
-            if declared[href] != nil, headings != 1 {
-                report(.headingOne, href, "\(headings) <h1> elements")
+            if declared[href] != nil {
+                apply(.headingOne, href)
+                apply(.unreachableInBuild, href)
+                apply(.brokenLink, href)
+                apply(.redirectedLink, href)
+                if headings != 1 {
+                    report(.headingOne, href, "\(headings) <h1> elements")
+                }
             }
 
             var seenTargets: Set<String> = []
@@ -353,11 +427,16 @@ public extension Site.Declaring {
             }
         }
 
-        for page in visible where page.listing == .listed && !page.path.isEmpty && inbound[page.href, default: 0] == 0 {
-            report(.orphan, page.href, "no other page in this build links here")
+        for page in visible where page.listing == .listed && !page.path.isEmpty {
+            apply(.orphan, page.href)
+            if inbound[page.href, default: 0] == 0 {
+                report(.orphan, page.href, "no other page in this build links here")
+            }
         }
 
         // navigation deltas
+        applySite(.navigationInvalid)
+        applySite(.navigationStale)
         for issue in navigationTree(in: environment).issues {
             switch issue.kind {
             case .invalid: report(.navigationInvalid, issue.page, issue.message)
@@ -366,6 +445,7 @@ public extension Site.Declaring {
         }
 
         // the inspector only where the build has it
+        applySite(.buildLeak)
         if !environment.has(.inspection) {
             let root = Site.Inspection.root + "/"
             for entry in tree.entries where entry.path.rendered(asRootPath: false).hasPrefix(root) {
@@ -378,6 +458,7 @@ public extension Site.Declaring {
         }
 
         // assets only scripts name: served at their plain path, not content-addressed
+        applySite(.scriptOnlyAsset)
         for path in tree.contentAddressing?.scriptOnly ?? [] {
             report(.scriptOnlyAsset, nil, "\(path) is named only in scripts, so it loads at its plain path")
         }
@@ -386,6 +467,7 @@ public extension Site.Declaring {
         for page in visible {
             let key = ArtifactKey.text(StandardPath(rawPath: String(page.markdownHref.dropFirst())))
             guard case .text(let markdown)? = tree.entry(key)?.artifact else { continue }
+            apply(.emptyMarkdown, page.href)
             let body = markdown.split(separator: "\n").contains { line in
                 !line.trimmingCharacters(in: .whitespaces).isEmpty && !line.hasPrefix("#")
             }
@@ -394,18 +476,34 @@ public extension Site.Declaring {
             }
         }
 
+        // the standards (site-standards.swift)
+        let metrics = standards(
+            documents: documents,
+            declared: declared,
+            visible: visible,
+            indexableHrefs: indexableHrefs,
+            served: served,
+            inbound: inbound,
+            tree: tree,
+            environment: environment,
+            report: report,
+            apply: apply,
+            applySite: applySite
+        )
+
         // exceptions
-        var applied: Set<Site.Diagnostics.Exception> = []
+        applySite(.staleException)
+        var excepted: Set<Site.Diagnostics.Exception> = []
         findings = findings.filter { finding in
             guard let exception = settings.exceptions.first(where: {
                 $0.rule == finding.rule && finding.page.map($0.pages.contains) == true
             }) else {
                 return true
             }
-            applied.insert(exception)
+            excepted.insert(exception)
             return false
         }
-        for exception in settings.exceptions where !applied.contains(exception) {
+        for exception in settings.exceptions where !excepted.contains(exception) {
             findings.append(
                 .init(
                     rule: .staleException,
@@ -417,12 +515,22 @@ public extension Site.Declaring {
         }
 
         // most severe first, then by rule, page and message
-        return findings.sorted { a, b in
+        let sorted = findings.sorted { a, b in
             if a.severity != b.severity {
                 return a.severity > b.severity
             }
             return (a.rule.rawValue, a.page ?? "", a.message) < (b.rule.rawValue, b.page ?? "", b.message)
         }
+
+        let checks = (Set(applied.keys).union(siteChecks)).sorted { $0.rawValue < $1.rawValue }.map { rule in
+            Site.CheckRun(
+                rule: rule,
+                scope: siteChecks.contains(rule) ? .site : .page,
+                pages: (applied[rule] ?? []).sorted()
+            )
+        }
+
+        return Site.Evaluation(findings: sorted, checks: checks, metrics: metrics)
     }
 }
 
@@ -484,7 +592,7 @@ enum HTMLWalk {
         return out.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private static func wrapped(
+    static func wrapped(
         _ node: any HTMLNode
     ) -> [any HTMLNode] {
         Mirror(reflecting: node).children.flatMap { child -> [any HTMLNode] in

@@ -83,6 +83,10 @@ public struct DocumentHead:
     /// JSON-LD documents rendered as `<script type="application/ld+json">`;
     /// the profile's graph is added here by the site build.
     public var structuredData: [String]
+    /// The page's Markdown alternate (`/guide/index.html.md`), linked as
+    /// `<link rel="alternate" type="text/markdown">`; set by the site build
+    /// for the pages it projects (`Site.Derivations.markdown`).
+    public var markdown: String?
 
     public init(
         title: String? = nil,
@@ -90,7 +94,8 @@ public struct DocumentHead:
         image: StructuredContent.AssetKey? = nil,
         noindex: Bool = false,
         organization: Bool = false,
-        structuredData: [String] = []
+        structuredData: [String] = [],
+        markdown: String? = nil
     ) {
         self.title = title
         self.description = description
@@ -98,6 +103,7 @@ public struct DocumentHead:
         self.noindex = noindex
         self.organization = organization
         self.structuredData = structuredData
+        self.markdown = markdown
     }
 
     public var assets: [StructuredContent.AssetKey] {

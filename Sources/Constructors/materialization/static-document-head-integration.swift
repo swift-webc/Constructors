@@ -97,6 +97,10 @@ extension StaticDocumentDependencyIntegrator {
             append(HTMLElement(.link, attrs: ["rel": "canonical", "href": canonical], children: []))
         }
 
+        if let markdown = page.markdown {
+            nodes.append(HTMLElement(.link, attrs: ["rel": "alternate", "type": "text/markdown", "href": markdown], children: []))
+        }
+
         if site.openGraph {
             append(HTML.meta(["property": "og:type", "content": "website"]))
             append(HTML.meta(["property": "og:site_name", "content": site.siteName]))

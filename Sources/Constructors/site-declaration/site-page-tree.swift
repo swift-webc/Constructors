@@ -123,8 +123,10 @@ public extension Site.Declaring {
         }
     }
 
-    /// The whole site as an `ArtifactTree`: render, materialize, plan, and
-    /// add the `derived` files (sitemap, robots, `llms.txt`). Pages that are
+    /// The whole site as an `ArtifactTree`: render, materialize, plan, add
+    /// the Markdown projection when `derived.markdown` is set (`{page}.md`
+    /// linked from each listed page's head, `llms-full.txt`), and add the
+    /// `derived` files (sitemap, robots, `llms.txt`). Pages that are
     /// unlisted, and every page of a build that isn't indexed, carry
     /// `noindex`. A diagnostics error (`diagnostics`) fails the build.
     static func artifactTree(
@@ -147,12 +149,16 @@ public extension Site.Declaring {
                     let output = try body(page, context)
                     let addsOrganization = organization != nil && (page.path.isEmpty || output.head.organization)
                     let addsNoindex = isNoindex(page, in: environment) && !output.head.noindex
-                    guard addsOrganization || addsNoindex else {
+                    let addsMarkdown = derived.markdown != nil && projectsMarkdown(page)
+                    guard addsOrganization || addsNoindex || addsMarkdown else {
                         return output
                     }
                     var head = output.head
                     if addsNoindex {
                         head.noindex = true
+                    }
+                    if addsMarkdown {
+                        head.markdown = page.markdownHref
                     }
                     if addsOrganization, let organization {
                         head.structuredData.insert(organization, at: 0)
@@ -167,6 +173,16 @@ public extension Site.Declaring {
                 }
             )
             .tree
+
+        if let markdown = derived.markdown {
+            try addMarkdown(
+                markdown,
+                to: &tree,
+                in: environment,
+                llms: derived.llms != nil,
+                head: materialization.integration.head
+            )
+        }
 
         for (path, contents) in derivedFiles(derived, in: environment, head: materialization.integration.head) {
             try tree.add(.text(contents), as: .text(path))

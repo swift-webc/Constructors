@@ -293,6 +293,60 @@ extension ConstructorsFlowSuite {
             }
 
             Step(
+                "the Markdown projection: {page}.md for listed pages, head links, llms.txt to the Markdown, llms-full.txt"
+            ) {
+                let projection = Site.MarkdownProjection(directory: Site.Directory([FixtureDerived.self])) { _, page, _ in
+                    var blocks: [StructuredContent] = [.heading(level: 1, anchor: nil, content: [.text(page.title)])]
+                    if let summary = page.summary {
+                        blocks.append(.paragraph([
+                            .text(summary + ", see "),
+                            .link(target: .page(FixtureDerived.offer.pageKey, anchor: nil), content: [.text("Offer")]),
+                            .text("."),
+                        ]))
+                    }
+                    return .collection(blocks)
+                }
+                let tree = try FixtureDerived.artifactTree(
+                    in: .public,
+                    materialization: .init(paths: .standard, head: Site.Head(siteName: "Derived", language: "en")),
+                    derived: .standard(markdown: projection)
+                ) { page, _ in
+                    PageRenderOutput(document: HTMLDocument(attributes: .empty, head: [], body: [HTML.text(page.title)]))
+                }
+                func text(_ path: String) throws -> String? {
+                    guard let entry = tree.entries.first(where: { $0.path.rendered(asRootPath: false) == path }) else { return nil }
+                    return String(decoding: try tree.bytes(for: entry.key), as: UTF8.self)
+                }
+
+                try Expect.equal(
+                    tree.entries.map { $0.path.rendered(asRootPath: false) }.filter { $0.hasSuffix(".md") },
+                    ["index.html.md", "about.html.md", "offer/index.html.md", "offer/consult/index.html.md"],
+                    "markdown.paths"
+                )
+                try Expect.equal(try text("about.html.md"), "# About\n\nWho we are, see [Offer](/offer/).\n", "markdown.page")
+                try Expect.true(
+                    (try text("about.html") ?? "").contains(#"<link rel="alternate" type="text/markdown" href="/about.html.md">"#),
+                    "markdown.head-link"
+                )
+                try Expect.true(!(try text("mail.html") ?? "").contains("text/markdown"), "markdown.unlisted-no-link")
+                try Expect.true(
+                    (try text("llms.txt") ?? "").contains("- [About](https://derived.example/about.html.md): Who we are"),
+                    "markdown.llms-links"
+                )
+                let full = try Expect.notNil(try text("llms-full.txt"), "markdown.llms-full")
+                try Expect.true(full.hasPrefix("# Derived\n\n> A site with derived files\n\n* * *\n\nSource: https://derived.example/\n"), "markdown.llms-full.head")
+                try Expect.true(
+                    full.contains("Source: https://derived.example/about.html\n\n# About\n\nWho we are, see [Offer](https://derived.example/offer/)."),
+                    "markdown.llms-full.absolute"
+                )
+                try Expect.equal(
+                    FixtureDerived.diagnose(tree, in: .public).filter { $0.rule == .emptyMarkdown }.map(\.page),
+                    ["/offer/consult/"],
+                    "markdown.empty-diagnostic"
+                )
+            }
+
+            Step(
                 "an empty title fails the declaration"
             ) {
                 do {

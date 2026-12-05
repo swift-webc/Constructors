@@ -8,8 +8,7 @@ public extension Site {
     /// of their paths fails the build (duplicate path), so a copied file
     /// can't silently win.
     struct Derivations:
-        Sendable,
-        Hashable
+        Sendable
     {
         /// `sitemap.xml`: listed pages, in builds with `.indexed` only.
         public var sitemap: Bool
@@ -20,6 +19,10 @@ public extension Site {
         public var llms: LLMs?
         /// `facts.json` from the site's profile (when it declares one).
         public var facts: Bool
+        /// The Markdown projection (D8): `{page}.md` beside every listed
+        /// page, linked from its head and from `llms.txt`, and
+        /// `llms-full.txt` beside `llms.txt`.
+        public var markdown: MarkdownProjection?
 
         /// How `llms.txt` is laid out.
         public struct LLMs:
@@ -40,21 +43,24 @@ public extension Site {
             sitemap: Bool = false,
             robots: Bool = false,
             llms: LLMs? = nil,
-            facts: Bool = false
+            facts: Bool = false,
+            markdown: MarkdownProjection? = nil
         ) {
             self.sitemap = sitemap
             self.robots = robots
             self.llms = llms
             self.facts = facts
+            self.markdown = markdown
         }
 
         public static let none = Derivations()
 
         /// Sitemap, robots, `llms.txt` and, with a profile, `facts.json`.
         public static func standard(
-            llms: LLMs = .init()
+            llms: LLMs = .init(),
+            markdown: MarkdownProjection? = nil
         ) -> Derivations {
-            Derivations(sitemap: true, robots: true, llms: llms, facts: true)
+            Derivations(sitemap: true, robots: true, llms: llms, facts: true, markdown: markdown)
         }
     }
 }
@@ -127,7 +133,8 @@ public extension Site.Declaring {
                         name: head?.siteName ?? host,
                         description: head?.description ?? home?.summary,
                         pages: listed.filter { !$0.path.isEmpty },
-                        url: url,
+                        // the pages' Markdown when the site projects it
+                        url: derivations.markdown == nil ? url : { root + $0.markdownHref },
                         layout: llms,
                         preamble: profile?.llmsSections(url: url) ?? ""
                     )

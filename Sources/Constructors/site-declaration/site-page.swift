@@ -77,6 +77,12 @@ public extension Site {
             .init(rawValue: path.isEmpty ? "index" : path.joined(separator: "."))
         }
 
+        /// The Markdown alternate, beside the page as llmstxt.org has it:
+        /// `/aanbod/consult/index.html.md`, `/contact.html.md`.
+        public var markdownHref: String {
+            href.hasSuffix("/") ? href + "index.html.md" : href + ".md"
+        }
+
         /// `/aanbod/consult/`, or `/contact.html` for a file page.
         public var href: String {
             guard !path.isEmpty else { return "/" }

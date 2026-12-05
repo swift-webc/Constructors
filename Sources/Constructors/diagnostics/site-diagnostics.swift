@@ -1,5 +1,6 @@
 import Foundation
 import HTML
+import Path
 import Primitives
 
 public extension Site {
@@ -83,6 +84,9 @@ public extension Site {
         /// tree is content-addressed it is still loaded at its plain path,
         /// which revalidates (`ArtifactContentAddressingReport.scriptOnly`).
         public static let scriptOnlyAsset: Self = "asset.script_only"
+        /// A page's Markdown alternate has nothing but headings: its content
+        /// is a form or a script-filled widget without a content form.
+        public static let emptyMarkdown: Self = "markdown.empty"
     }
 
     /// Per-site diagnostics settings: severities that differ from the
@@ -299,6 +303,18 @@ public extension Site.Declaring {
         // assets only scripts name: served at their plain path, not content-addressed
         for path in tree.contentAddressing?.scriptOnly ?? [] {
             report(.scriptOnlyAsset, nil, "\(path) is named only in scripts, so it loads at its plain path")
+        }
+
+        // Markdown alternates with nothing but headings
+        for page in visible {
+            let key = ArtifactKey.text(StandardPath(rawPath: String(page.markdownHref.dropFirst())))
+            guard case .text(let markdown)? = tree.entry(key)?.artifact else { continue }
+            let body = markdown.split(separator: "\n").contains { line in
+                !line.trimmingCharacters(in: .whitespaces).isEmpty && !line.hasPrefix("#")
+            }
+            if !body {
+                report(.emptyMarkdown, page.href, "its Markdown has nothing but headings")
+            }
         }
 
         // exceptions

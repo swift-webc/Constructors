@@ -150,31 +150,68 @@ public extension Site.DiagnosticRule {
 
 // MARK: - Thresholds and lists
 
-enum Standards {
-    static let titleRange = 30...65
-    static let descriptionRange = 70...160
-    static let thinWords = 300
-    static let introWords = 80
-    /// Google's crawl limit for one HTML file.
-    static let htmlBytes = 2_000_000
-    static let pageBytes = 3_000_000
-    static let stylesheetBytes = 150_000
-    static let scriptBytes = 300_000
+public extension Site {
+    /// The standards' limits and lists, per site (`Site.Diagnostics.thresholds`).
+    /// The defaults come from the research of 2026-12-05; a site changes only
+    /// what it must, and says why next to it.
+    struct Thresholds:
+        Sendable,
+        Hashable
+    {
+        public var titleLength: ClosedRange<Int>
+        public var descriptionLength: ClosedRange<Int>
+        public var thinWords: Int
+        public var introWords: Int
+        /// Google's crawl limit for one HTML file.
+        public var htmlBytes: Int
+        /// What a page loads up front with its assets.
+        public var pageBytes: Int
+        public var stylesheetBytes: Int
+        public var scriptBytes: Int
+        public var genericAnchors: Set<String>
+        /// Signs of machine-written text.
+        public var giveaways: [String]
 
-    static let genericAnchors: Set<String> = [
-        "lees meer", "meer lezen", "klik hier", "hier", "meer info", "meer informatie", "meer",
-        "read more", "click here", "here", "more", "learn more",
-    ]
+        public init(
+            titleLength: ClosedRange<Int> = 30...65,
+            descriptionLength: ClosedRange<Int> = 70...160,
+            thinWords: Int = 300,
+            introWords: Int = 80,
+            htmlBytes: Int = 2_000_000,
+            pageBytes: Int = 3_000_000,
+            stylesheetBytes: Int = 150_000,
+            scriptBytes: Int = 300_000,
+            genericAnchors: Set<String> = Thresholds.defaultAnchors,
+            giveaways: [String] = Thresholds.defaultGiveaways
+        ) {
+            self.titleLength = titleLength
+            self.descriptionLength = descriptionLength
+            self.thinWords = thinWords
+            self.introWords = introWords
+            self.htmlBytes = htmlBytes
+            self.pageBytes = pageBytes
+            self.stylesheetBytes = stylesheetBytes
+            self.scriptBytes = scriptBytes
+            self.genericAnchors = genericAnchors
+            self.giveaways = giveaways
+        }
 
-    /// Signs of machine-written text (Distribb's list, with a Dutch starter
-    /// set; research 2026-12-05).
-    static let giveaways: [String] = [
-        "speelt een cruciale rol", "speelt een belangrijke rol", "naadloos", "laten we erin duiken",
-        "in de wereld van vandaag", "in de snel veranderende wereld", "het is belangrijk om te onthouden",
-        "kortom,", "een reis", "duik in", "ontdek de geheimen", "experts zeggen", "onderzoek toont aan dat",
-        "plays a pivotal role", "plays a crucial role", "seamless", "let's dive in", "in today's world",
-        "in the ever-evolving", "it's important to note", "delve into", "unlock the secrets",
-    ]
+        public static let standard = Thresholds()
+
+        public static let defaultAnchors: Set<String> = [
+            "lees meer", "meer lezen", "klik hier", "hier", "meer info", "meer informatie", "meer",
+            "read more", "click here", "here", "more", "learn more",
+        ]
+
+        /// Distribb's list with a Dutch starter set (research 2026-12-05).
+        public static let defaultGiveaways: [String] = [
+            "speelt een cruciale rol", "speelt een belangrijke rol", "naadloos", "laten we erin duiken",
+            "in de wereld van vandaag", "in de snel veranderende wereld", "het is belangrijk om te onthouden",
+            "kortom,", "een reis", "duik in", "ontdek de geheimen", "experts zeggen", "onderzoek toont aan dat",
+            "plays a pivotal role", "plays a crucial role", "seamless", "let's dive in", "in today's world",
+            "in the ever-evolving", "it's important to note", "delve into", "unlock the secrets",
+        ]
+    }
 }
 
 // MARK: - The checks
@@ -201,6 +238,7 @@ extension Site.Declaring {
         inbound: [String: Int],
         tree: ArtifactTree,
         environment: BuildEnvironment,
+        thresholds: Site.Thresholds,
         report: (Site.DiagnosticRule, String?, String) -> Void,
         apply: (Site.DiagnosticRule, String) -> Void,
         applySite: (Site.DiagnosticRule) -> Void
@@ -271,8 +309,8 @@ extension Site.Declaring {
 
             if isListed {
                 apply(.titleLength, href)
-                if !Standards.titleRange.contains(title.count) {
-                    report(.titleLength, href, "title is \(title.count) characters (\(Standards.titleRange.lowerBound)–\(Standards.titleRange.upperBound)): \"\(title)\"")
+                if !thresholds.titleLength.contains(title.count) {
+                    report(.titleLength, href, "title is \(title.count) characters (\(thresholds.titleLength.lowerBound)–\(thresholds.titleLength.upperBound)): \"\(title)\"")
                 }
                 if let brand, !page.path.isEmpty {
                     apply(.titleFrontLoaded, href)
@@ -281,10 +319,10 @@ extension Site.Declaring {
                     }
                 }
                 apply(.descriptionLength, href)
-                if !Standards.descriptionRange.contains(description.count) {
+                if !thresholds.descriptionLength.contains(description.count) {
                     report(.descriptionLength, href, description.isEmpty
                         ? "no meta description"
-                        : "description is \(description.count) characters (\(Standards.descriptionRange.lowerBound)–\(Standards.descriptionRange.upperBound))")
+                        : "description is \(description.count) characters (\(thresholds.descriptionLength.lowerBound)–\(thresholds.descriptionLength.upperBound))")
                 }
                 apply(.canonicalSelf, href)
                 if canonicals.count != 1 || canonical != expectedCanonical {
@@ -388,15 +426,15 @@ extension Site.Declaring {
             let text = (main.map { mainText($0.children, stopAtH2: false) } ?? "").lowercased()
             if isListed {
                 apply(.thin, href)
-                if words.count < Standards.thinWords {
-                    report(.thin, href, "\(words.count) words in the main content (\(Standards.thinWords) or more)")
+                if words.count < thresholds.thinWords {
+                    report(.thin, href, "\(words.count) words in the main content (\(thresholds.thinWords) or more)")
                 }
                 apply(.introLength, href)
-                if intro.count > Standards.introWords {
-                    report(.introLength, href, "\(intro.count) words before the first h2 (\(Standards.introWords) at most)")
+                if intro.count > thresholds.introWords {
+                    report(.introLength, href, "\(intro.count) words before the first h2 (\(thresholds.introWords) at most)")
                 }
                 apply(.aiGiveaways, href)
-                let found = Standards.giveaways.filter { text.contains($0) }
+                let found = thresholds.giveaways.filter { text.contains($0) }
                 if !found.isEmpty {
                     report(.aiGiveaways, href, "\"\(found.prefix(4).joined(separator: "\", \""))\"")
                 }
@@ -427,7 +465,7 @@ extension Site.Declaring {
                 guard let raw = located.element.attrs.value(for: "href") else { continue }
                 let label = HTMLWalk.text(located.element.children).lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
 
-                if isListed, !located.hidden, Standards.genericAnchors.contains(label),
+                if isListed, !located.hidden, thresholds.genericAnchors.contains(label),
                    located.element.attrs.value(for: "aria-label") == nil {
                     report(.anchorGeneric, href, "link text \"\(label)\" to \(shortURL(raw))")
                 }
@@ -495,23 +533,23 @@ extension Site.Declaring {
             apply(.assetSize, href)
             for url in Set(resources).sorted() {
                 guard let bytes = size(url) else { continue }
-                if url.hasSuffix(".css"), bytes > Standards.stylesheetBytes {
-                    report(.assetSize, href, "\(url) is \(bytes / 1000) KB (\(Standards.stylesheetBytes / 1000) KB for a stylesheet)")
+                if url.hasSuffix(".css"), bytes > thresholds.stylesheetBytes {
+                    report(.assetSize, href, "\(url) is \(bytes / 1000) KB (\(thresholds.stylesheetBytes / 1000) KB for a stylesheet)")
                 }
-                if url.hasSuffix(".js"), bytes > Standards.scriptBytes {
-                    report(.assetSize, href, "\(url) is \(bytes / 1000) KB (\(Standards.scriptBytes / 1000) KB for a script)")
+                if url.hasSuffix(".js"), bytes > thresholds.scriptBytes {
+                    report(.assetSize, href, "\(url) is \(bytes / 1000) KB (\(thresholds.scriptBytes / 1000) KB for a script)")
                 }
             }
 
             let htmlBytes = size(href) ?? document.render().utf8.count
             let pageBytes = htmlBytes + eager.compactMap(size).reduce(0, +)
             apply(.htmlSize, href)
-            if htmlBytes > Standards.htmlBytes {
-                report(.htmlSize, href, "the HTML is \(htmlBytes / 1000) KB (crawlers read \(Standards.htmlBytes / 1_000_000) MB)")
+            if htmlBytes > thresholds.htmlBytes {
+                report(.htmlSize, href, "the HTML is \(htmlBytes / 1000) KB (crawlers read \(thresholds.htmlBytes / 1_000_000) MB)")
             }
             apply(.pageWeight, href)
-            if pageBytes > Standards.pageBytes {
-                report(.pageWeight, href, "the page loads \(pageBytes / 1000) KB up front with its assets (\(Standards.pageBytes / 1_000_000) MB)")
+            if pageBytes > thresholds.pageBytes {
+                report(.pageWeight, href, "the page loads \(pageBytes / 1000) KB up front with its assets (\(thresholds.pageBytes / 1_000_000) MB)")
             }
 
             // images

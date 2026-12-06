@@ -151,5 +151,20 @@ extension ConstructorsFlowSuite {
                 )
                 try Expect.equal(evaluation.metrics["/about/"]?.schemaTypes, [], "standards.metrics")
             }
+
+            Step(
+                "a site can promote a standard to an error, which then gates its build; thresholds are the site's"
+            ) {
+                let promoted = Site.Diagnostics(severities: [.titleLength: .error])
+                try Expect.true(promoted.promotesStandards(in: .public), "promotion.detected")
+                try Expect.true(!Site.Diagnostics.default.promotesStandards(in: .public), "promotion.default-off")
+
+                let tree = try FixtureInspected.tree(in: .public)
+                let strict = FixtureInspected.diagnose(tree, in: .public, settings: promoted)
+                try Expect.true(strict.contains { $0.rule == .titleLength && $0.severity == .error }, "promotion.error")
+
+                let loose = Site.Diagnostics(thresholds: .init(titleLength: 1...200))
+                try Expect.true(!FixtureInspected.diagnose(tree, in: .public, settings: loose).contains { $0.rule == .titleLength }, "thresholds.per-site")
+            }
         }
 }

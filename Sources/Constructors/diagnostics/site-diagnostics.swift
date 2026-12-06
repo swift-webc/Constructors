@@ -128,6 +128,8 @@ public extension Site {
         }
 
         public var exceptions: [Exception]
+        /// The standards' limits for this site.
+        public var thresholds: Site.Thresholds
         /// Severity overrides per rule; `.indexed` builds raise
         /// `escalatedWhenIndexed` to errors.
         public var severities: [DiagnosticRule: DiagnosticSeverity]
@@ -136,9 +138,11 @@ public extension Site {
         public init(
             exceptions: [Exception] = [],
             severities: [DiagnosticRule: DiagnosticSeverity] = [:],
-            escalatedWhenIndexed: Set<DiagnosticRule> = [.duplicateTitle, .unreachableInBuild]
+            escalatedWhenIndexed: Set<DiagnosticRule> = [.duplicateTitle, .unreachableInBuild],
+            thresholds: Site.Thresholds = .standard
         ) {
             self.exceptions = exceptions
+            self.thresholds = thresholds
             self.severities = severities
             self.escalatedWhenIndexed = escalatedWhenIndexed
         }
@@ -159,6 +163,14 @@ public extension Site {
             .navigationStale: .notice,
             .buildLeak: .error,
         ]
+
+        /// Whether this site made any standard an error in `environment`'s
+        /// build: then the build gate runs the standards too.
+        public func promotesStandards(
+            in environment: BuildEnvironment
+        ) -> Bool {
+            DiagnosticRule.standards.contains { severity(of: $0, in: environment) == .error }
+        }
 
         func severity(
             of rule: DiagnosticRule,
@@ -491,6 +503,7 @@ public extension Site.Declaring {
             inbound: inbound,
             tree: tree,
             environment: environment,
+            thresholds: settings.thresholds,
             report: report,
             apply: apply,
             applySite: applySite

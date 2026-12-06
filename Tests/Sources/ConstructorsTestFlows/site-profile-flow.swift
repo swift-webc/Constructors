@@ -43,7 +43,7 @@ private enum FixtureProfiled: Site.Declaring {
                 areaServed: .init(["Sampletown", "Elsewhere"], .owner("Ada"), verified: checked),
                 profiles: .init([URL(string: "https://social.example/studio")!], .owner("Ada"), verified: checked),
                 map: .init(URL(string: "https://maps.example/?cid=1")!, .owner("Ada"), verified: checked),
-                geo: .init(.init(latitude: Decimal(string: "52.5")!, longitude: Decimal(string: "4.75")!), .owner("Ada"), verified: checked),
+                geo: .init(.init(latitude: 52.5, longitude: 4.75), .owner("Ada"), verified: checked),
                 hours: .init(
                     [.init(days: [.monday, .tuesday], opens: "09:00", closes: "17:30"), .daily(opens: "10:00", closes: "12:00")],
                     .owner("Ada"),

@@ -372,12 +372,12 @@ public extension Site.Profile {
         Sendable,
         Hashable
     {
-        public var latitude: Decimal
-        public var longitude: Decimal
+        public var latitude: Double
+        public var longitude: Double
 
         public init(
-            latitude: Decimal,
-            longitude: Decimal
+            latitude: Double,
+            longitude: Double
         ) {
             self.latitude = latitude
             self.longitude = longitude

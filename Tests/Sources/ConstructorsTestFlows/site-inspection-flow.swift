@@ -163,6 +163,14 @@ extension ConstructorsFlowSuite {
                 let strict = FixtureInspected.diagnose(tree, in: .public, settings: promoted)
                 try Expect.true(strict.contains { $0.rule == .titleLength && $0.severity == .error }, "promotion.error")
 
+                // the gate is the build's last step, on the finished tree
+                do {
+                    _ = try FixtureInspected.inspected(tree, in: .public, inspection: FixtureInspected.inspection, settings: promoted) { tree }
+                    try Expect.true(false, "promotion.gates")
+                } catch let failure as Site.DiagnosticsFailure {
+                    try Expect.true(failure.findings.contains { $0.rule == .titleLength && $0.severity == .error }, "promotion.gate-finding")
+                }
+
                 let loose = Site.Diagnostics(thresholds: .init(titleLength: 1...200))
                 try Expect.true(!FixtureInspected.diagnose(tree, in: .public, settings: loose).contains { $0.rule == .titleLength }, "thresholds.per-site")
             }

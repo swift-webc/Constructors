@@ -129,11 +129,13 @@ public extension Site {
 }
 
 public extension Site.Declaring {
-    /// `tree` with the inspector, in builds with `.inspection`; otherwise
-    /// `tree` as it is. Call it on the finished tree (sources added), so
-    /// the findings are the served build's. `publicBuild` makes the public
-    /// build of the same code (the site's own `tree(in: .public)`): its
-    /// findings show what would block going live.
+    /// The last step of a site's build, on the finished tree (sources
+    /// added). In builds with `.inspection`: `tree` with the inspector,
+    /// `publicBuild` (the site's own `tree(in: .public)`) giving the public
+    /// findings, what would block going live. In other builds: the gate for
+    /// the standards the site made errors (`promotesStandards`), which
+    /// throws `DiagnosticsFailure` like the build rules do; otherwise `tree`
+    /// as it is.
     static func inspected(
         _ tree: ArtifactTree,
         in environment: BuildEnvironment,
@@ -141,11 +143,18 @@ public extension Site.Declaring {
         settings: Site.Diagnostics? = nil,
         publicBuild: () throws -> ArtifactTree
     ) throws -> ArtifactTree {
+        let settings = settings ?? diagnostics
+
         guard environment.has(.inspection) else {
+            if settings.promotesStandards(in: environment) {
+                let findings = evaluate(tree, in: environment, settings: settings).findings
+                if findings.contains(where: { $0.severity == .error }) {
+                    throw Site.DiagnosticsFailure(host: host, findings: findings)
+                }
+            }
             return tree
         }
 
-        let settings = settings ?? diagnostics
         let evaluation = evaluate(tree, in: environment, settings: settings)
         let publicEvaluation: Site.Evaluation
         do {

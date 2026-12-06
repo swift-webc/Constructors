@@ -190,9 +190,9 @@ public extension Site.Declaring {
 
         // errors fail the build; warnings and notices are for `diagnose`
         // on the finished tree (sources added)
-        // the standards only when the site made one of them an error
-        let settings = diagnostics ?? Self.diagnostics
-        let findings = diagnose(tree, in: environment, settings: settings, standards: settings.promotesStandards(in: environment))
+        // the build rules only: the standards need the finished tree (sources
+        // added), so a site's promoted standards gate in `inspected`
+        let findings = diagnose(tree, in: environment, settings: diagnostics ?? Self.diagnostics, standards: false)
         if findings.contains(where: { $0.severity == .error }) {
             throw Site.DiagnosticsFailure(host: host, findings: findings)
         }

@@ -1054,14 +1054,21 @@ extension Site.Declaring {
         func string(_ node: OrderedJSON, _ key: String) -> String? {
             node[key]?.scalarText.flatMap { $0.isEmpty ? nil : $0 }
         }
+        // what an organization offers is a fact about the business, not
+        // about the page it is on: its contact details count, its catalog's
+        // names and prices don't
+        let catalog = Set(nodes.filter { node in
+            node.types.contains { $0.contains("Organization") || $0.contains("LocalBusiness") }
+        }.flatMap { $0.typedNodes.dropFirst() }.map { $0.rendered(pretty: false) })
         for node in nodes {
             let types = node.types
             let label = types.first ?? "node"
-            if types.contains(where: { ["Service", "Offer", "Product"].contains($0) }), let name = string(node, "name"),
+            let inCatalog = catalog.contains(node.rendered(pretty: false))
+            if !inCatalog, types.contains(where: { ["Service", "Offer", "Product"].contains($0) }), let name = string(node, "name"),
                !text.contains(normalized(name)) {
                 out.append("\(label) name \"\(name)\" isn't on the page")
             }
-            if let price = string(node, "price") {
+            if !inCatalog, let price = string(node, "price") {
                 let dutch = Self.dutchPrice(price)
                 if !["€ " + dutch, "€" + dutch, dutch + " euro", "€ " + dutch + ",-"].contains(where: text.contains) {
                     out.append("\(label) price \(price) isn't on the page (as € \(dutch))")

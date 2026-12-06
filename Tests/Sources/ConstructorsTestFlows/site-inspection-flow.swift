@@ -156,6 +156,9 @@ extension ConstructorsFlowSuite {
                 let hidden = FixtureInspected.invisibleValues(jsonLD: offer, text: "Reactiviteit. Hybride € 600")
                 try Expect.true(hidden.contains { $0.contains("price 525") } && hidden.contains { $0.contains("Online") } && hidden.contains { $0.contains("telephone") } && hidden.contains { $0.contains("postcode") }, "standards.not-visible")
 
+                let catalog = #"{"@type":"LocalBusiness","telephone":"06 12345678","hasOfferCatalog":{"@type":"OfferCatalog","itemListElement":[{"@type":"Offer","itemOffered":{"@type":"Service","name":"Puppytraining"}}]}}"#
+                try Expect.equal(FixtureInspected.invisibleValues(jsonLD: catalog, text: "Bel 06 12345678"), [], "standards.catalog-not-page-content")
+
                 // near-duplicates: a city page inside a service page
                 let service = (0..<60).map { "zin \($0) over training van honden in de regio" }.joined(separator: ". ")
                 let city = (0..<40).map { "zin \($0) over training van honden in de regio" }.joined(separator: ". ")

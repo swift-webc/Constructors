@@ -159,6 +159,12 @@ extension ConstructorsFlowSuite {
                 let catalog = #"{"@type":"LocalBusiness","telephone":"06 12345678","hasOfferCatalog":{"@type":"OfferCatalog","itemListElement":[{"@type":"Offer","itemOffered":{"@type":"Service","name":"Puppytraining"}}]}}"#
                 try Expect.equal(FixtureInspected.invisibleValues(jsonLD: catalog, text: "Bel 06 12345678"), [], "standards.catalog-not-page-content")
 
+                // opening hours are contact details: on the page, in any usual form
+                let hours = #"{"@type":"LocalBusiness","openingHoursSpecification":[{"@type":"OpeningHoursSpecification","dayOfWeek":["Monday"],"opens":"09:00","closes":"21:00"}]}"#
+                try Expect.equal(FixtureInspected.invisibleValues(jsonLD: hours, text: "Elke dag 9:00 – 21:00"), [], "standards.hours-visible")
+                try Expect.equal(FixtureInspected.invisibleValues(jsonLD: hours, text: "Open van 09.00 tot 21.00"), [], "standards.hours-dotted")
+                try Expect.equal(FixtureInspected.invisibleValues(jsonLD: hours, text: "Bel ons"), ["opens 09:00 isn't on the page", "closes 21:00 isn't on the page"], "standards.hours-hidden")
+
                 // near-duplicates: a city page inside a service page
                 let service = (0..<60).map { "zin \($0) over training van honden in de regio" }.joined(separator: ". ")
                 let city = (0..<40).map { "zin \($0) over training van honden in de regio" }.joined(separator: ". ")

@@ -1,5 +1,6 @@
 import Foundation
 import Primitives
+import StructuredData
 
 public extension Site {
     /// The organization behind a site, declared once: identity, people,
@@ -366,6 +367,72 @@ public extension Site.Profile {
         }
     }
 
+    /// A point on the map (WGS84): `geo`.
+    struct Coordinates:
+        Sendable,
+        Hashable
+    {
+        public var latitude: Decimal
+        public var longitude: Decimal
+
+        public init(
+            latitude: Decimal,
+            longitude: Decimal
+        ) {
+            self.latitude = latitude
+            self.longitude = longitude
+        }
+
+        public var line: String {
+            "\(latitude), \(longitude)"
+        }
+    }
+
+    /// Opening hours on some days, `opens` and `closes` as `HH:MM`, as the
+    /// Business Profile lists them.
+    struct Hours:
+        Sendable,
+        Hashable
+    {
+        public var days: [DayOfWeek]
+        public var opens: String
+        public var closes: String
+
+        public init(
+            days: [DayOfWeek],
+            opens: String,
+            closes: String
+        ) {
+            self.days = days
+            self.opens = opens
+            self.closes = closes
+        }
+
+        public static func daily(
+            opens: String,
+            closes: String
+        ) -> Hours {
+            Hours(days: DayOfWeek.allCases, opens: opens, closes: closes)
+        }
+
+        /// `Elke dag 9:00 – 21:00`, `maandag, dinsdag 9:00 – 17:00`.
+        public func text(
+            _ labels: Labels
+        ) -> String {
+            let days = Set(self.days) == Set(DayOfWeek.allCases)
+                ? labels.everyDay
+                : self.days.map { labels.weekdays[$0] ?? $0.rawValue }.joined(separator: ", ")
+            return "\(days) \(Self.clock(opens)) – \(Self.clock(closes))"
+        }
+
+        /// `09:00` → `9:00`.
+        static func clock(
+            _ time: String
+        ) -> String {
+            time.hasPrefix("0") && time.count == 5 ? String(time.dropFirst()) : time
+        }
+    }
+
     /// A registry number: `KvK`, `VAT`.
     struct Identifier:
         Sendable,
@@ -405,6 +472,9 @@ public extension Site.Profile {
         public var profiles: Sourced<[URL]>?
         /// The place on a map (a Google Maps `cid` URL): `hasMap`.
         public var map: Sourced<URL>?
+        /// The address's point on the map: `geo`.
+        public var geo: Sourced<Coordinates>?
+        public var hours: Sourced<[Hours]>?
         public var topics: Sourced<[String]>?
 
         public init(
@@ -422,6 +492,8 @@ public extension Site.Profile {
             languages: Sourced<[String]>? = nil,
             profiles: Sourced<[URL]>? = nil,
             map: Sourced<URL>? = nil,
+            geo: Sourced<Coordinates>? = nil,
+            hours: Sourced<[Hours]>? = nil,
             topics: Sourced<[String]>? = nil
         ) {
             self.name = name
@@ -438,6 +510,8 @@ public extension Site.Profile {
             self.languages = languages
             self.profiles = profiles
             self.map = map
+            self.geo = geo
+            self.hours = hours
             self.topics = topics
         }
     }
@@ -682,6 +756,11 @@ public extension Site.Profile {
         public var languages: String
         public var profiles: String
         public var map: String
+        public var geo: String
+        public var hours: String
+        public var everyDay: String
+        public var weekdays: [DayOfWeek: String]
+        public var priceRange: String
         public var topics: String
         public var service: String
         public var services: String
@@ -702,6 +781,11 @@ public extension Site.Profile {
             languages: String,
             profiles: String,
             map: String,
+            geo: String,
+            hours: String,
+            everyDay: String,
+            weekdays: [DayOfWeek: String],
+            priceRange: String,
             topics: String,
             service: String,
             services: String,
@@ -720,6 +804,11 @@ public extension Site.Profile {
             self.languages = languages
             self.profiles = profiles
             self.map = map
+            self.geo = geo
+            self.hours = hours
+            self.everyDay = everyDay
+            self.weekdays = weekdays
+            self.priceRange = priceRange
             self.topics = topics
             self.service = service
             self.services = services
@@ -740,6 +829,11 @@ public extension Site.Profile {
             languages: "Languages",
             profiles: "Profiles",
             map: "Map",
+            geo: "Coordinates",
+            hours: "Opening hours",
+            everyDay: "Every day",
+            weekdays: [.monday: "Monday", .tuesday: "Tuesday", .wednesday: "Wednesday", .thursday: "Thursday", .friday: "Friday", .saturday: "Saturday", .sunday: "Sunday"],
+            priceRange: "Price range",
             topics: "Topics",
             service: "Service",
             services: "Services",
@@ -760,6 +854,11 @@ public extension Site.Profile {
             languages: "Talen",
             profiles: "Profielen",
             map: "Kaart",
+            geo: "Coördinaten",
+            hours: "Openingstijden",
+            everyDay: "Elke dag",
+            weekdays: [.monday: "maandag", .tuesday: "dinsdag", .wednesday: "woensdag", .thursday: "donderdag", .friday: "vrijdag", .saturday: "zaterdag", .sunday: "zondag"],
+            priceRange: "Prijsindicatie",
             topics: "Onderwerpen",
             service: "Dienst",
             services: "Diensten",

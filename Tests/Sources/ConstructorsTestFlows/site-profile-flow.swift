@@ -42,7 +42,13 @@ private enum FixtureProfiled: Site.Declaring {
                 founded: .init("2023-05", .url(register), verified: checked),
                 areaServed: .init(["Sampletown", "Elsewhere"], .owner("Ada"), verified: checked),
                 profiles: .init([URL(string: "https://social.example/studio")!], .owner("Ada"), verified: checked),
-                map: .init(URL(string: "https://maps.example/?cid=1")!, .owner("Ada"), verified: checked)
+                map: .init(URL(string: "https://maps.example/?cid=1")!, .owner("Ada"), verified: checked),
+                geo: .init(.init(latitude: Decimal(string: "52.5")!, longitude: Decimal(string: "4.75")!), .owner("Ada"), verified: checked),
+                hours: .init(
+                    [.init(days: [.monday, .tuesday], opens: "09:00", closes: "17:30"), .daily(opens: "10:00", closes: "12:00")],
+                    .owner("Ada"),
+                    verified: checked
+                )
             ),
             people: [
                 .init(id: "ada", name: "Ada Example", role: "Co-founder", founder: true, image: "/assets/ada.jpg", .init(.owner("Ada"), verified: checked)),
@@ -55,6 +61,9 @@ private enum FixtureProfiled: Site.Declaring {
                     summary: "One session to look at the situation.",
                     formats: [.atHome, .online],
                     page: consult,
+                    focus: [
+                        .init(id: "short", name: "Short", offers: [.init(id: "a", name: "A", price: 60), .init(id: "b", name: "B", price: 40)]),
+                    ],
                     .init(.owner("Ada"), verified: checked)
                 ),
                 .init(
@@ -114,7 +123,7 @@ extension ConstructorsFlowSuite {
                     [
                         "identity.name", "identity.description", "identity.founded", "identity.address",
                         "identity.telephone", "identity.identifier.reg", "identity.identifier.tax",
-                        "identity.area-served", "identity.profiles", "identity.map",
+                        "identity.area-served", "identity.profiles", "identity.map", "identity.geo", "identity.hours",
                         "person.ada", "person.bo",
                         "service.consult", "service.secret",
                         "event.start", "event.later", "event.news-only",
@@ -181,6 +190,7 @@ extension ConstructorsFlowSuite {
                 try Expect.true(facts.contains("\"source\": \"https://register.example/123\""), "facts.source.url")
                 try Expect.true(facts.contains("\"source\": \"stated by Ada\""), "facts.source.owner")
                 try Expect.true(facts.contains("\"verified\": \"2026-11-01\""), "facts.verified")
+                try Expect.true(facts.contains("\"statement\": \"Opening hours: Monday, Tuesday 9:00 – 17:30; Every day 10:00 – 12:00\""), "facts.hours")
                 try Expect.true(!facts.contains("XX999"), "facts.hidden.identifier")
                 try Expect.true(!facts.contains("Secret"), "facts.hidden.service")
                 try Expect.true(facts.contains("\"statement\": \"Description: Help with \\u003ceverything>\""), "facts.escaped")
@@ -196,6 +206,9 @@ extension ConstructorsFlowSuite {
                 try Expect.true(graph.contains("\"logo\":\"https://profiled.example/assets/logo.png\""), "ld.logo-absolute")
                 try Expect.true(graph.contains("\"foundingDate\":\"2023-05\""), "ld.founded")
                 try Expect.true(graph.contains("\"hasMap\":\"https://maps.example/?cid=1\""), "ld.map")
+                try Expect.true(graph.contains("\"geo\":{\"@type\":\"GeoCoordinates\",\"latitude\":52.5,\"longitude\":4.75}"), "ld.geo")
+                try Expect.true(graph.contains("{\"@type\":\"OpeningHoursSpecification\",\"dayOfWeek\":[\"Monday\",\"Tuesday\"],\"opens\":\"09:00\",\"closes\":\"17:30\"}"), "ld.hours")
+                try Expect.true(graph.contains("\"priceRange\":\"€40-€60\""), "ld.price-range")
                 try Expect.true(graph.contains("\"image\":\"https://profiled.example/assets/ada.jpg\""), "ld.person-image")
                 try Expect.true(graph.contains("\"founder\":[{\"@id\":\"https://profiled.example/#person-ada\"}]"), "ld.founder")
                 try Expect.true(graph.contains("\"url\":\"https://profiled.example/consult/\""), "ld.service-page")

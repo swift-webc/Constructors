@@ -69,6 +69,9 @@ public extension Site.Profile {
             founders: visiblePeople.filter(\.founder).map { Reference(personID($0)) },
             sameAs: identity.profiles?.visible(in: scope)?.map(\.absoluteString) ?? [],
             hasMap: identity.map?.visible(in: scope)?.absoluteString,
+            geo: identity.geo?.visible(in: scope).map { GeoCoordinates(latitude: $0.latitude, longitude: $0.longitude) },
+            openingHours: (identity.hours?.visible(in: scope) ?? []).map { OpeningHoursSpecification(days: $0.days, opens: $0.opens, closes: $0.closes) },
+            priceRange: priceRange(in: scope),
             offerCatalog: catalog.isEmpty ? nil : OfferCatalog(name: labels.services, offers: catalog)
         )
 
@@ -125,6 +128,26 @@ public extension Site.Profile {
         }
         return nil
     }
+
+    /// The span of the offers visible in `scope` (`€450-€600`, one price
+    /// alone as `€450`), so the price indication can't drift from the
+    /// prices; nil without offers or with more than one currency.
+    func priceRange(
+        in scope: Target
+    ) -> String? {
+        let offers = services
+            .filter { $0.provenance.visibility.contains(scope) }
+            .flatMap { $0.focus.flatMap(\.offers) }
+        guard let low = offers.map(\.price).min(),
+              let high = offers.map(\.price).max(),
+              Set(offers.map(\.currency)).count == 1,
+              let currency = offers.first?.currency else { return nil }
+        let symbol = currency == "EUR" ? "€" : currency + " "
+        func amount(_ value: Decimal) -> String {
+            symbol + NSDecimalNumber(decimal: value).stringValue
+        }
+        return low == high ? amount(low) : amount(low) + "-" + amount(high)
+    }
 }
 
 private extension String {
@@ -176,6 +199,8 @@ public extension Site.Profile {
         add("identity.languages", identity.languages) { "\(labels.languages): \($0.joined(separator: ", "))" }
         add("identity.profiles", identity.profiles) { "\(labels.profiles): \($0.map(\.absoluteString).joined(separator: ", "))" }
         add("identity.map", identity.map) { "\(labels.map): \($0.absoluteString)" }
+        add("identity.geo", identity.geo) { "\(labels.geo): \($0.line)" }
+        add("identity.hours", identity.hours) { "\(labels.hours): \($0.map { $0.text(labels) }.joined(separator: "; "))" }
         add("identity.topics", identity.topics) { "\(labels.topics): \($0.joined(separator: ", "))" }
 
         for person in people {
@@ -277,6 +302,7 @@ public extension Site.Profile {
         }
         line(labels.profiles, identity.profiles) { $0.map(\.absoluteString).joined(separator: ", ") }
         line(labels.map, identity.map) { $0.absoluteString }
+        line(labels.hours, identity.hours) { $0.map { $0.text(labels) }.joined(separator: "; ") }
 
         var out = ""
         if !about.isEmpty {

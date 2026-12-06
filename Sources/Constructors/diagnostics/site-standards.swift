@@ -1093,6 +1093,18 @@ extension Site.Declaring {
                     out.append("postcode \(code) isn't on the page")
                 }
             }
+            // hours are a contact detail too: `09:00` shows as 9:00, 09:00,
+            // 9.00 or 09.00
+            if types.contains("OpeningHoursSpecification") {
+                for key in ["opens", "closes"] {
+                    guard let time = string(node, key) else { continue }
+                    let short = time.hasPrefix("0") ? String(time.dropFirst()) : time
+                    let forms = [time, short] + [time, short].map { $0.replacingOccurrences(of: ":", with: ".") }
+                    if !forms.contains(where: text.contains) {
+                        out.append("\(key) \(time) isn't on the page")
+                    }
+                }
+            }
             if types.contains("AggregateRating") || types.contains("Rating"), let value = string(node, "ratingValue"),
                !text.contains(value) && !text.contains(value.replacingOccurrences(of: ".", with: ",")) {
                 out.append("rating \(value) isn't on the page")

@@ -173,8 +173,16 @@ public extension Site.Declaring {
         // what changed since the previous build and live, where a history
         // is kept; a history that can't be read or written doesn't stop the
         // build
+        // build; the log says which history it used, or why there is none
         if let history = Site.ReportHistory.environment {
-            report = (try? history.record(report)) ?? report
+            do {
+                report = try history.record(report)
+                fputs("[inspection] \(host): report history \(history.directory.path) (\(report.comparisons.map(\.against).joined(separator: ", ")))\n", stderr)
+            } catch {
+                fputs("[inspection] \(host): report history \(history.directory.path) failed: \(error)\n", stderr)
+            }
+        } else {
+            fputs("[inspection] \(host): no report history (SITE_REPORTS unset, or relative without RUNTIME_DIRECTORY)\n", stderr)
         }
 
         var tree = tree

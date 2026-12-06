@@ -24,12 +24,16 @@ public extension Site {
 
         /// "previous build" or "live".
         public let against: String
+        /// What this build lost that the other had: a listed page gone or
+        /// noindexed (errors), much less text or structured data dropped
+        /// (warnings). Rules `regress.*`.
+        public let regressions: [Site.Diagnostic]
         public let added: [Site.Diagnostic]
         public let fixed: [Site.Diagnostic]
         public let pages: [PageChange]
 
         public var isEmpty: Bool {
-            added.isEmpty && fixed.isEmpty && pages.isEmpty
+            regressions.isEmpty && added.isEmpty && fixed.isEmpty && pages.isEmpty
         }
 
         /// `current` against `baseline`. A finding is the same finding when
@@ -52,6 +56,11 @@ public extension Site {
             self.added = now.filter { !beforeKeys.contains(key($0)) && $0.severity != .notice }
             self.fixed = before.filter { !nowKeys.contains(key($0)) && $0.severity != .notice }
 
+            var regressions: [Site.Diagnostic] = []
+            func regress(_ rule: Site.DiagnosticRule, _ severity: Site.DiagnosticSeverity, _ href: String, _ message: String) {
+                regressions.append(.init(rule: rule, severity: severity, page: href, message: message + " (since the \(label))"))
+            }
+
             var changes: [PageChange] = []
             let old = Dictionary(baseline.pages.map { ($0.href, $0) }, uniquingKeysWith: { first, _ in first })
             let new = Dictionary(current.pages.map { ($0.href, $0) }, uniquingKeysWith: { first, _ in first })
@@ -73,6 +82,21 @@ public extension Site {
                         lines.append("schema: " + (addedTypes.map { "+" + $0 } + removedTypes.map { "−" + $0 }).joined(separator: " "))
                     }
                 }
+                if was.listing == .listed {
+                    if page.noindex, !was.noindex {
+                        regress(.regressNoindex, .error, page.href, "a listed page became noindex")
+                    }
+                    if let a = was.metrics, let b = page.metrics {
+                        // a third of the text and at least 100 words gone
+                        if a.words - b.words >= 100, Double(b.words) <= Double(a.words) * 0.7 {
+                            regress(.regressWords, .warning, page.href, "words: \(a.words) → \(b.words)")
+                        }
+                        let lost = Set(a.schemaTypes).subtracting(b.schemaTypes).sorted()
+                        if !lost.isEmpty {
+                            regress(.regressSchema, .warning, page.href, "structured data dropped: \(lost.joined(separator: ", "))")
+                        }
+                    }
+                }
                 if was.navigation != page.navigation { lines.append("menu: changed") }
                 if was.listing != page.listing { lines.append("listing: \(was.listing.rawValue) → \(page.listing.rawValue)") }
                 if !lines.isEmpty {
@@ -81,8 +105,12 @@ public extension Site {
             }
             for page in baseline.pages where page.inBuild && new[page.href]?.inBuild != true {
                 changes.append(.init(href: page.href, title: page.title, changes: ["page removed"]))
+                if page.listing == .listed, !page.noindex {
+                    regress(.regressRemoved, .error, page.href, "a listed page is gone: redirect it or restore it")
+                }
             }
             self.pages = changes
+            self.regressions = regressions
         }
     }
 
@@ -165,6 +193,13 @@ public extension Site {
             return recorded
         }
     }
+}
+
+public extension Site.DiagnosticRule {
+    static let regressRemoved: Self = "regress.removed"
+    static let regressNoindex: Self = "regress.noindex"
+    static let regressWords: Self = "regress.words"
+    static let regressSchema: Self = "regress.schema"
 }
 
 public extension Site.BuildReport {

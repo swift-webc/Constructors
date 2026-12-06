@@ -1,4 +1,4 @@
-import Constructors
+@_spi(Testing) import Constructors
 import CSS
 import Foundation
 import HTML
@@ -137,7 +137,9 @@ extension ConstructorsFlowSuite {
                 let tree = try FixtureInspected.tree(in: .public)
                 let evaluation = FixtureInspected.evaluate(tree, in: .public)
                 let ran = Set(evaluation.checks.map(\.rule))
-                try Expect.true(Site.DiagnosticRule.standards.allSatisfy { [.napConsistent, .schemaBreadcrumb, .schemaParse, .openGraphURL, .titleFrontLoaded, .termTitle, .termHeading, .termIntro, .termCannibalization, .schemaExpected].contains($0) || ran.contains($0) }, "standards.ran")
+                try Expect.true(Site.DiagnosticRule.standards.allSatisfy { [.napConsistent, .schemaBreadcrumb, .schemaParse, .openGraphURL, .titleFrontLoaded, .termTitle, .termHeading, .termIntro, .termCannibalization, .schemaExpected,
+                    // need JSON-LD, images or long pages, which this fixture hasn't
+                    .schemaRequired, .schemaRecommended, .schemaIneligible, .schemaNotVisible, .lcpImage, .lcpPriority, .imageDistortion, .nearDuplicate, .similar].contains($0) || ran.contains($0) }, "standards.ran")
                 try Expect.true(evaluation.checks.first { $0.rule == .titleLength }?.pages.contains("/about/") == true, "standards.applied-pages")
                 func has(_ rule: Site.DiagnosticRule) -> Bool { evaluation.findings.contains { $0.rule == rule && $0.page == "/about/" } }
                 try Expect.true(has(.fragment), "standards.fragment")
@@ -146,6 +148,20 @@ extension ConstructorsFlowSuite {
                 try Expect.true(has(.imageDimensions), "standards.image-dimensions")
                 try Expect.true(!has(.imageAlt), "standards.empty-alt-ok")
                 try Expect.true(evaluation.findings.contains { $0.rule == .declared && $0.page == "/about/" && $0.severity == .notice }, "standards.needs-declaration")
+
+                // marked-up values against what the page shows
+                let offer = #"{"@context":"https://schema.org","@graph":[{"@type":"Service","name":"Reactiviteit","offers":[{"@type":"Offer","name":"Hybride","price":525,"priceCurrency":"EUR"},{"@type":"Offer","name":"Online","price":52.5}]},{"@type":"PostalAddress","streetAddress":"Dorpsstraat 1","postalCode":"1234 AB"},{"@type":"Organization","telephone":"+31 6 12345678"}]}"#
+                let shown = "Reactiviteit. Hybride: € 525 per module. Online € 52,50. Dorpsstraat 1, 1234AB. Bel 06-12 34 56 78"
+                try Expect.equal(FixtureInspected.invisibleValues(jsonLD: offer, text: shown), [], "standards.visible-all")
+                let hidden = FixtureInspected.invisibleValues(jsonLD: offer, text: "Reactiviteit. Hybride € 600")
+                try Expect.true(hidden.contains { $0.contains("price 525") } && hidden.contains { $0.contains("Online") } && hidden.contains { $0.contains("telephone") } && hidden.contains { $0.contains("postcode") }, "standards.not-visible")
+
+                // near-duplicates: a city page inside a service page
+                let service = (0..<60).map { "zin \($0) over training van honden in de regio" }.joined(separator: ". ")
+                let city = (0..<40).map { "zin \($0) over training van honden in de regio" }.joined(separator: ". ")
+                let other = (0..<60).map { "alinea \($0) gaat over iets heel anders dan honden" }.joined(separator: ". ")
+                try Expect.true(FixtureInspected.likeness(city, service).contained >= 0.8, "standards.contained")
+                try Expect.true(FixtureInspected.likeness(service, other).jaccard < 0.1, "standards.distinct")
                 let kinds = Site.Page(FixtureInspected.self, path: ["x"], title: "X", kind: .article, terms: ["x"])
                 try Expect.equal(kinds.kind?.expectedSchema.first, "Article", "standards.kind-schema")
                 try Expect.true(

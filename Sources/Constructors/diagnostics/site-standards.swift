@@ -2,6 +2,7 @@ import Foundation
 import HTML
 import Path
 import Primitives
+import StructuredData
 
 // MARK: - Evaluation
 
@@ -81,6 +82,8 @@ public extension Site {
         public let pageBytes: Int
         /// The JSON-LD `@type`s on the page.
         public let schemaTypes: [String]
+        /// Links to follow from the home page (nil: no path).
+        public var clickDepth: Int? = nil
     }
 }
 
@@ -132,6 +135,16 @@ public extension Site.DiagnosticRule {
     static let termIntro: Self = "term.intro"
     static let termCannibalization: Self = "term.cannibalization"
     static let schemaExpected: Self = "schema.expected"
+    static let schemaRequired: Self = "schema.required"
+    static let schemaRecommended: Self = "schema.recommended"
+    static let schemaIneligible: Self = "schema.ineligible"
+    static let schemaNotVisible: Self = "schema.not_visible"
+    static let lcpImage: Self = "perf.lcp_image"
+    static let lcpPriority: Self = "perf.lcp_priority"
+    static let clickDepth: Self = "graph.click_depth"
+    static let nearDuplicate: Self = "content.near_duplicate"
+    static let similar: Self = "content.similar"
+    static let imageDistortion: Self = "img.distortion"
 
     /// The standards (2026-12-05 first batch): warnings and notices only, so
     /// none of them can stop a public build until it is promoted.
@@ -147,6 +160,9 @@ public extension Site.DiagnosticRule {
         .lang, .singleMain, .controlName, .formLabel, .tabindex, .ariaHiddenFocusable,
         .napConsistent,
         .declared, .termTitle, .termHeading, .termIntro, .termCannibalization, .schemaExpected,
+        // 2026-12-06: structured data, the main image, the link graph, duplicates
+        .schemaRequired, .schemaRecommended, .schemaIneligible, .schemaNotVisible,
+        .lcpImage, .lcpPriority, .clickDepth, .nearDuplicate, .similar, .imageDistortion,
     ]
 
     /// Standards that only advise.
@@ -155,6 +171,7 @@ public extension Site.DiagnosticRule {
         .emDash, .labelLists, .anchorGeneric, .weakInlinks, .noOutlinks,
         .schemaOrganization, .schemaBreadcrumb, .assetSize,
         .declared, .termHeading, .termIntro, .schemaExpected,
+        .schemaRecommended, .lcpPriority, .similar,
     ]
 }
 
@@ -181,6 +198,15 @@ public extension Site {
         public var genericAnchors: Set<String>
         /// Signs of machine-written text.
         public var giveaways: [String]
+        /// Links from the home page a listed page may sit behind.
+        public var clickDepth: Int
+        /// Shared 5-word runs (Jaccard) from which pages are near-duplicates,
+        /// and from which they are worth a look.
+        public var nearDuplicate: Double
+        public var similar: Double
+        /// The share of the shorter page found in another that makes it a
+        /// near-duplicate (a city page inside a service page).
+        public var contained: Double
 
         public init(
             titleLength: ClosedRange<Int> = 30...65,
@@ -192,7 +218,11 @@ public extension Site {
             stylesheetBytes: Int = 150_000,
             scriptBytes: Int = 300_000,
             genericAnchors: Set<String> = Thresholds.defaultAnchors,
-            giveaways: [String] = Thresholds.defaultGiveaways
+            giveaways: [String] = Thresholds.defaultGiveaways,
+            clickDepth: Int = 3,
+            nearDuplicate: Double = 0.9,
+            similar: Double = 0.7,
+            contained: Double = 0.8
         ) {
             self.titleLength = titleLength
             self.descriptionLength = descriptionLength
@@ -204,6 +234,10 @@ public extension Site {
             self.scriptBytes = scriptBytes
             self.genericAnchors = genericAnchors
             self.giveaways = giveaways
+            self.clickDepth = clickDepth
+            self.nearDuplicate = nearDuplicate
+            self.similar = similar
+            self.contained = contained
         }
 
         public static let standard = Thresholds()
@@ -286,11 +320,22 @@ extension Site.Declaring {
         // anchor targets from the rendered pages: some nodes only produce
         // their markup (and ids) when rendered
         var idsByURL: [String: Set<String>] = [:]
+        // the CSS a page carries inline, with the stylesheets below
+        var styles: [String] = []
         for (href, document) in documents {
             let bytes = (try? entryByURL[href].map { try tree.uncachedBytes($0) }) ?? Data(document.render().utf8)
             sizes[href] = bytes.count
-            idsByURL[href] = Set(matches(String(decoding: bytes, as: UTF8.self), #"\s(?:id|name)="([^"]+)""#))
+            let html = String(decoding: bytes, as: UTF8.self)
+            idsByURL[href] = Set(matches(html, #"\s(?:id|name)="([^"]+)""#))
+            styles += matches(html, #"<style[^>]*>([\s\S]*?)</style>"#)
         }
+
+        // links between pages, for click depth
+        var links: [String: Set<String>] = [:]
+        // 5-word runs of each listed page's main text, for duplicates
+        var shingles: [String: Set<Int>] = [:]
+        // whether a page shows an image with width and height attributes
+        var sizedImages = false
 
         var metrics: [String: Site.PageMetrics] = [:]
 
@@ -381,6 +426,7 @@ extension Site.Declaring {
 
             // structured data
             var types: [String] = []
+            var nodes: [OrderedJSON] = []
             for element in HTMLWalk.elements(document.head) + body.map(\.element)
             where element.tag == .script && element.attrs.value(for: "type") == "application/ld+json" {
                 apply(.schemaParse, href)
@@ -389,11 +435,46 @@ extension Site.Declaring {
                     if let text = node as? HTMLText { return text.text }
                     return ""
                 }.joined()
-                guard let json = try? JSONSerialization.jsonObject(with: Data(text.utf8)) else {
-                    report(.schemaParse, href, "a JSON-LD block doesn't parse")
+                let json: OrderedJSON
+                do {
+                    json = try OrderedJSON.parse(text)
+                } catch {
+                    report(.schemaParse, href, "a JSON-LD block doesn't parse: \(error)")
                     continue
                 }
-                types += schemaTypes(json)
+                nodes += json.typedNodes
+            }
+            types = nodes.flatMap(\.types)
+
+            // what Google needs per rich result, and what it can't show
+            if !nodes.isEmpty {
+                apply(.schemaRequired, href)
+                apply(.schemaRecommended, href)
+                apply(.schemaIneligible, href)
+                apply(.schemaNotVisible, href)
+            }
+            var reportedSchema: Set<String> = []
+            for node in nodes {
+                for feature in RichResult.features(for: node) {
+                    if !feature.isEligible {
+                        // a review snippet for one's own or borrowed reviews
+                        // is ignored and can draw a manual action
+                        if feature.feature == "Review snippet", reportedSchema.insert("ineligible|" + feature.type).inserted {
+                            report(.schemaIneligible, href, "\(feature.type): \(feature.eligibility)")
+                        }
+                        continue
+                    }
+                    for issue in feature.issues(node) where reportedSchema.insert(feature.type + "|" + issue.property).inserted {
+                        report(issue.level == .required ? .schemaRequired : .schemaRecommended, href, "\(feature.type) (\(feature.feature)) has no \(issue.property)")
+                    }
+                }
+            }
+            // marked-up values the visitor can read on the page
+            if !nodes.isEmpty {
+                let visibleText = Self.visibleText(body)
+                for missing in Self.invisible(nodes, in: visibleText) where reportedSchema.insert("visible|" + missing).inserted {
+                    report(.schemaNotVisible, href, missing)
+                }
             }
             if page.path.isEmpty {
                 apply(.schemaOrganization, href)
@@ -406,6 +487,26 @@ extension Site.Declaring {
                 if !types.contains("BreadcrumbList") {
                     report(.schemaBreadcrumb, href, "nested in the menu but no BreadcrumbList")
                 }
+            }
+
+            // the main image: the first image in the main content before its
+            // first h2 is the likely largest paint; it loads eagerly and first
+            if isListed {
+                let opening = shown.filter(\.inMain).prefix { $0.element.tag != .h2 }
+                if let hero = opening.first(where: { $0.element.tag == .img }) {
+                    let source = hero.element.attrs.value(for: "src").map(shortURL) ?? "an image"
+                    apply(.lcpImage, href)
+                    if hero.element.attrs.value(for: "loading") == "lazy" {
+                        report(.lcpImage, href, "\(source) opens the page but loads lazily")
+                    }
+                    apply(.lcpPriority, href)
+                    if hero.element.attrs.value(for: "fetchpriority") != "high" {
+                        report(.lcpPriority, href, "\(source) opens the page without fetchpriority=\"high\"")
+                    }
+                }
+            }
+            if shown.contains(where: { $0.element.tag == .img && $0.element.attrs.value(for: "width") != nil && $0.element.attrs.value(for: "height") != nil }) {
+                sizedImages = true
             }
 
             // document
@@ -435,6 +536,7 @@ extension Site.Declaring {
             let intro = Self.words(main.map { mainText($0.children, stopAtH2: true) } ?? "")
             let text = (main.map { mainText($0.children, stopAtH2: false) } ?? "").lowercased()
             if isListed {
+                shingles[href] = Self.shingles(words)
                 if page.kind?.mayBeShort != true {
                     apply(.thin, href)
                 }
@@ -526,6 +628,7 @@ extension Site.Declaring {
                 }
                 if local(raw), strip(raw) != href, !strip(raw).isEmpty {
                     outgoing += 1
+                    links[href, default: []].insert(strip(raw))
                 }
             }
             apply(.fragment, href)
@@ -692,6 +795,64 @@ extension Site.Declaring {
             }
         }
 
+        // click depth: links followed from the home page
+        if links["/"] != nil || declared["/"] != nil {
+            var depth: [String: Int] = ["/": 0]
+            var queue = ["/"]
+            while !queue.isEmpty {
+                let current = queue.removeFirst()
+                for target in links[current, default: []].sorted() where depth[target] == nil {
+                    depth[target] = depth[current]! + 1
+                    queue.append(target)
+                }
+            }
+            for href in listed.sorted() {
+                apply(.clickDepth, href)
+                metrics[href]?.clickDepth = depth[href]
+                if let found = depth[href] {
+                    if found > thresholds.clickDepth {
+                        report(.clickDepth, href, "\(found) clicks from the home page (\(thresholds.clickDepth) at most)")
+                    }
+                } else if href != "/" {
+                    report(.clickDepth, href, "no path of links from the home page")
+                }
+            }
+        }
+
+        // near-duplicates: shared 5-word runs between listed pages
+        let compared = shingles.filter { $0.value.count >= 20 }.sorted { $0.key < $1.key }
+        for (index, (a, runsA)) in compared.enumerated() {
+            apply(.nearDuplicate, a)
+            apply(.similar, a)
+            for (b, runsB) in compared.dropFirst(index + 1) {
+                let shared = runsA.intersection(runsB).count
+                guard shared > 0 else { continue }
+                let jaccard = Double(shared) / Double(runsA.union(runsB).count)
+                let contained = Double(shared) / Double(min(runsA.count, runsB.count))
+                let percent = Int((jaccard * 100).rounded())
+                if jaccard >= thresholds.nearDuplicate || contained >= thresholds.contained {
+                    let shorter = runsA.count <= runsB.count ? a : b
+                    report(.nearDuplicate, shorter, "\(Int((contained * 100).rounded()))% of its text is also on \(shorter == a ? b : a) (\(percent)% alike)")
+                } else if jaccard >= thresholds.similar {
+                    report(.similar, b, "\(percent)% alike with \(a)")
+                }
+            }
+        }
+
+        // images with width and height take their CSS size: a rule that sets
+        // an image's width must let its height follow (`height: auto`)
+        if sizedImages {
+            applySite(.imageDistortion)
+            for entry in tree.entries where entry.path.rendered(asRootPath: true).hasSuffix(".css") {
+                if let bytes = try? tree.uncachedBytes(entry) {
+                    styles.append(String(decoding: bytes, as: UTF8.self))
+                }
+            }
+            if !styles.contains(where: { !matches($0, #"(?i)(img[^{}]*)\{[^}]*height\s*:\s*auto"#).isEmpty }) {
+                report(.imageDistortion, nil, "images carry width and height but no CSS rule gives an img height: auto; a CSS width will stretch them")
+            }
+        }
+
         // the site: sitemap and robots against the declaration
         applySite(.sitemapConsistency)
         applySite(.robotsConsistency)
@@ -848,6 +1009,133 @@ extension Site.Declaring {
         }
     }
 
+    /// The text a visitor can read, with the targets of tel: and mailto:
+    /// links: lowercased, spaces collapsed.
+    static func visibleText(
+        _ body: [Located]
+    ) -> String {
+        var parts: [String] = []
+        for located in body where !located.hidden {
+            let element = located.element
+            if [.script, .style, .template, .noscript].contains(element.tag) { continue }
+            for child in element.children {
+                if let text = child as? HTMLText { parts.append(text.text) }
+                if let raw = child as? HTMLRaw, ![.script, .style].contains(element.tag) {
+                    parts.append(raw.html.replacingOccurrences(of: #"<[^>]+>"#, with: " ", options: .regularExpression))
+                }
+            }
+            if element.tag == .a, let raw = element.attrs.value(for: "href"), raw.hasPrefix("tel:") || raw.hasPrefix("mailto:") {
+                parts.append(String(raw.drop { $0 != ":" }.dropFirst()))
+            }
+        }
+        return normalized(parts.joined(separator: " "))
+    }
+
+    static func normalized(
+        _ text: String
+    ) -> String {
+        text.lowercased()
+            .replacingOccurrences(of: "\u{a0}", with: " ")
+            .split(whereSeparator: { $0.isWhitespace })
+            .joined(separator: " ")
+    }
+
+    /// The marked-up values among `nodes` that `text` (from
+    /// `visibleText`) doesn't show: names of services and offers, prices,
+    /// phone, email, street and postcode, ratings. Google asks markup to
+    /// match what a visitor sees.
+    static func invisible(
+        _ nodes: [OrderedJSON],
+        in text: String
+    ) -> [String] {
+        let compact = text.filter { !" -().".contains($0) }
+        let phoneDigits = digits(text.replacingOccurrences(of: "+31", with: " 0"))
+        var out: [String] = []
+        func string(_ node: OrderedJSON, _ key: String) -> String? {
+            node[key]?.scalarText.flatMap { $0.isEmpty ? nil : $0 }
+        }
+        for node in nodes {
+            let types = node.types
+            let label = types.first ?? "node"
+            if types.contains(where: { ["Service", "Offer", "Product"].contains($0) }), let name = string(node, "name"),
+               !text.contains(normalized(name)) {
+                out.append("\(label) name \"\(name)\" isn't on the page")
+            }
+            if let price = string(node, "price") {
+                let dutch = Self.dutchPrice(price)
+                if !["€ " + dutch, "€" + dutch, dutch + " euro", "€ " + dutch + ",-"].contains(where: text.contains) {
+                    out.append("\(label) price \(price) isn't on the page (as € \(dutch))")
+                }
+            }
+            if let phone = string(node, "telephone"), !phoneDigits.contains(digits(phone)) {
+                out.append("telephone \(phone) isn't on the page")
+            }
+            if let email = string(node, "email"), !text.contains(email.lowercased()) {
+                out.append("email \(email) isn't on the page")
+            }
+            if types.contains("PostalAddress") {
+                if let street = string(node, "streetAddress"), !text.contains(normalized(street)) {
+                    out.append("street \(street) isn't on the page")
+                }
+                if let code = string(node, "postalCode"), !compact.contains(code.lowercased().filter { $0 != " " }) {
+                    out.append("postcode \(code) isn't on the page")
+                }
+            }
+            if types.contains("AggregateRating") || types.contains("Rating"), let value = string(node, "ratingValue"),
+               !text.contains(value) && !text.contains(value.replacingOccurrences(of: ".", with: ",")) {
+                out.append("rating \(value) isn't on the page")
+            }
+        }
+        return out
+    }
+
+    /// `invisible` for one JSON-LD block and a page's text (as a visitor
+    /// reads it, any case): what tests feed it.
+    @_spi(Testing)
+    public static func invisibleValues(
+        jsonLD: String,
+        text: String
+    ) -> [String] {
+        guard let json = try? OrderedJSON.parse(jsonLD) else { return ["unparsed"] }
+        return invisible(json.typedNodes, in: normalized(text))
+    }
+
+    /// How alike two texts are by their 5-word runs: (Jaccard, share of the
+    /// shorter found in the longer).
+    @_spi(Testing)
+    public static func likeness(
+        _ a: String,
+        _ b: String
+    ) -> (jaccard: Double, contained: Double) {
+        let runsA = shingles(words(a))
+        let runsB = shingles(words(b))
+        let shared = Double(runsA.intersection(runsB).count)
+        guard !runsA.isEmpty, !runsB.isEmpty else { return (0, 0) }
+        return (shared / Double(runsA.union(runsB).count), shared / Double(min(runsA.count, runsB.count)))
+    }
+
+    /// `525` → `525`, `52.5` → `52,50`.
+    static func dutchPrice(
+        _ price: String
+    ) -> String {
+        guard let dot = price.firstIndex(of: ".") else { return price }
+        let fraction = price[price.index(after: dot)...]
+        return price[..<dot] + "," + (fraction.count == 1 ? fraction + "0" : fraction)
+    }
+
+    /// Hashed runs of five words (lowercased).
+    static func shingles(
+        _ words: [Substring]
+    ) -> Set<Int> {
+        let lower = words.map { $0.lowercased() }
+        guard lower.count >= 5 else { return [] }
+        var out: Set<Int> = []
+        for start in 0...(lower.count - 5) {
+            out.insert(lower[start..<start + 5].joined(separator: " ").hashValue)
+        }
+        return out
+    }
+
     /// `+31 6 23…` and `06 23…` compare equal.
     static func digits(
         _ phone: String
@@ -855,24 +1143,6 @@ extension Site.Declaring {
         let only = phone.filter(\.isNumber)
         if only.hasPrefix("31") { return "0" + only.dropFirst(2) }
         return only
-    }
-
-    static func schemaTypes(
-        _ json: Any
-    ) -> [String] {
-        if let list = json as? [Any] {
-            return list.flatMap(schemaTypes)
-        }
-        guard let object = json as? [String: Any] else { return [] }
-        var out: [String] = []
-        if let type = object["@type"] as? String { out.append(type) }
-        if let types = object["@type"] as? [String] { out += types }
-        for (key, value) in object where key != "@context" {
-            if value is [Any] || value is [String: Any] {
-                out += schemaTypes(value)
-            }
-        }
-        return out
     }
 
     static func matches(

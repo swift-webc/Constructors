@@ -288,6 +288,20 @@ public extension Site.DiagnosticRule {
         case .termIntro: return "A declared term is in the first 100 words"
         case .termCannibalization: return "No two pages share a primary term"
         case .schemaExpected: return "Pages carry the structured data their kind expects"
+        case .schemaRequired: return "Structured data has what Google requires for its rich result"
+        case .schemaRecommended: return "Structured data has what Google recommends for its rich result"
+        case .schemaIneligible: return "No review markup Google can't show (own or borrowed reviews)"
+        case .schemaNotVisible: return "Marked-up names, prices and contact details are on the page"
+        case .lcpImage: return "The image that opens a page doesn't load lazily"
+        case .lcpPriority: return "The image that opens a page has fetchpriority=\"high\""
+        case .clickDepth: return "Listed pages are 3 clicks or fewer from the home page"
+        case .nearDuplicate: return "No listed page repeats most of another's text"
+        case .similar: return "Listed pages that share much of their text, worth a look"
+        case .imageDistortion: return "Images with width and height get height: auto in CSS"
+        case .regressRemoved: return "No listed page disappears between builds"
+        case .regressNoindex: return "No listed page turns noindex between builds"
+        case .regressWords: return "No page loses a third of its text between builds"
+        case .regressSchema: return "No page loses structured data between builds"
         default: return rawValue
         }
     }

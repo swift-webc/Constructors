@@ -173,13 +173,15 @@ public extension Site.Page {
         /// them); empty when nothing is expected.
         public var expectedSchema: [String] {
             switch self {
-            case .home: return ["Organization", "LocalBusiness", "ProfessionalService"]
+            case .home: return ["Organization", "LocalBusiness"]
             case .service: return ["Service", "Offer", "Product"]
             case .hub: return ["ItemList", "CollectionPage"]
             case .article: return ["Article", "BlogPosting", "NewsArticle"]
-            case .reviews: return ["AggregateRating", "Review"]
-            case .statistics: return ["Dataset", "Article"]
-            case .tool, .contact, .about, .area, .news, .legal: return []
+            // a business's own reviews, or reviews from another site (a
+            // Business Profile), aren't eligible: nothing is expected
+            // (plans code/sdks/google/products/search-structured-data.md)
+            case .statistics: return ["Article"]
+            case .reviews, .tool, .contact, .about, .area, .news, .legal: return []
             }
         }
 

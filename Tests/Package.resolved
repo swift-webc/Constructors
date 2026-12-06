@@ -61,7 +61,7 @@
       "location" : "https://github.com/swift-dsl/DSL.git",
       "state" : {
         "branch" : "master",
-        "revision" : "ce68308b50818ca10a506c5f4001f0a98a8a6d34"
+        "revision" : "d1373419b85606d3b1ab8200bb07687fc66a56ea"
       }
     },
     {
@@ -223,7 +223,7 @@
       "location" : "https://github.com/swift-lco/Path.git",
       "state" : {
         "branch" : "master",
-        "revision" : "932de351206e4f57651b1321934deb67f3a095bf"
+        "revision" : "2865f4e5fe7632d2614c45073de8ac86cfe76161"
       }
     },
     {
@@ -277,7 +277,7 @@
       "location" : "https://github.com/swift-lco/Reporting.git",
       "state" : {
         "branch" : "master",
-        "revision" : "1d3ad3866ed01f8b8a8fd4b26c97172ce91dfa8e"
+        "revision" : "6674d80bc693e1c72822d4f687f2af191867e53e"
       }
     },
     {
@@ -305,6 +305,15 @@
       "state" : {
         "branch" : "master",
         "revision" : "cc7396a5c06e61a67eb48846a72dbe39dfff3305"
+      }
+    },
+    {
+      "identity" : "structureddata",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/swift-webc/StructuredData.git",
+      "state" : {
+        "branch" : "master",
+        "revision" : "f588360c30c08b9259dc1cd5dbcf6f00f6e96533"
       }
     },
     {

@@ -115,6 +115,10 @@ extension ConstructorsFlowSuite {
                 try Expect.true(context.isInTrail(tree.items[1]), "navigation.in-trail")
                 try Expect.true(context.isCurrent(tree.items[1].children[1]), "navigation.current")
 
+                let graph = FixtureNavigated.structuredData(for: FixtureNavigated.news, navigation: tree)?.rendered() ?? ""
+                try Expect.true(graph.contains("\"BreadcrumbList\"") && graph.contains("\"position\":3,\"name\":\"News\""), "navigation.breadcrumb-jsonld")
+                try Expect.true(FixtureNavigated.structuredData(for: FixtureNavigated.about, navigation: tree) == nil, "navigation.no-jsonld-top-level")
+
                 let structure = tree.structure()
                 try Expect.equal(structure.roots.map(\.label), ["Home", "Offer", "About", "Docs"], "navigation.structure")
                 try Expect.equal(structure.roots[1].placement, .primary, "navigation.structure-placement")

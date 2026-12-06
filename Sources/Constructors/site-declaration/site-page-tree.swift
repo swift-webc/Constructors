@@ -1,4 +1,5 @@
 import FileTypes
+import StructuredData
 import Path
 import Primitives
 
@@ -138,7 +139,8 @@ public extension Site.Declaring {
         body: (Site.Page, RenderContext<Site.PageNode>) throws -> PageRenderOutput
     ) throws -> ArtifactTree {
         // the canonical base has one source: the declaration
-        let organization = profile.map { $0.structuredData(base: canonicalBase).rendered(pretty: false) }
+        let organization = profile.map { $0.structuredData(base: canonicalBase).rendered() }
+        let navigation = navigationTree(in: environment)
 
         var tree = try StaticSiteMaterializer(policy: materialization.with(canonicalBase: canonicalBase))
             .prepare(
@@ -150,7 +152,9 @@ public extension Site.Declaring {
                     let addsOrganization = organization != nil && (page.path.isEmpty || output.head.organization)
                     let addsNoindex = isNoindex(page, in: environment) && !output.head.noindex
                     let addsMarkdown = derived.markdown != nil && projectsMarkdown(page)
-                    guard addsOrganization || addsNoindex || addsMarkdown else {
+                    // breadcrumbs, lists and services from the declaration
+                    let pageGraph = structuredData(for: page, navigation: navigation)?.rendered()
+                    guard addsOrganization || addsNoindex || addsMarkdown || pageGraph != nil else {
                         return output
                     }
                     var head = output.head
@@ -162,6 +166,9 @@ public extension Site.Declaring {
                     }
                     if addsOrganization, let organization {
                         head.structuredData.insert(organization, at: 0)
+                    }
+                    if let pageGraph {
+                        head.structuredData.append(pageGraph)
                     }
                     return PageRenderOutput(
                         document: output.document,

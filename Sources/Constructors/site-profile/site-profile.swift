@@ -503,17 +503,54 @@ public extension Site.Profile {
             public var name: String
             public var summary: String?
             public var page: Site.Page?
+            /// What it costs, when public: the page shows these and the
+            /// structured data carries them.
+            public var offers: [Offer]
 
             public init(
                 id: String,
                 name: String,
                 summary: String? = nil,
-                page: Site.Page? = nil
+                page: Site.Page? = nil,
+                offers: [Offer] = []
             ) {
                 self.id = id
                 self.name = name
                 self.summary = summary
                 self.page = page
+                self.offers = offers
+            }
+        }
+
+        /// A priced form of a service or focus (`Hybride`, € 525 per
+        /// module): one value for the page, the structured data and
+        /// `facts.json`.
+        public struct Offer:
+            Sendable,
+            Equatable
+        {
+            public var id: String
+            public var name: String
+            public var price: Decimal
+            public var currency: String
+            /// What the price is for (`per module`).
+            public var unit: String?
+            public var summary: String?
+
+            public init(
+                id: String,
+                name: String,
+                price: Decimal,
+                currency: String = "EUR",
+                unit: String? = nil,
+                summary: String? = nil
+            ) {
+                self.id = id
+                self.name = name
+                self.price = price
+                self.currency = currency
+                self.unit = unit
+                self.summary = summary
             }
         }
 

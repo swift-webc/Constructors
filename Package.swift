@@ -16,6 +16,7 @@ let package = Package(
     ],
     dependencies: [
         .package(url: "https://github.com/swift-lco/Primitives.git", branch: "master"),
+        .package(url: "https://github.com/swift-webc/StructuredData.git", branch: "master"),
         // .package(url: "https://github.com/swift-lco/Methods.git", branch: "master"),
         // .package(url: "https://github.com/swift-lco/Milieu.git", branch: "master"),
         .package(url: "https://github.com/swift-dsl/DSL.git", branch: "master"),
@@ -39,6 +40,7 @@ let package = Package(
             name: "Constructors",
             dependencies: [
                 .product(name: "Primitives", package: "Primitives"),
+                .product(name: "StructuredData", package: "StructuredData"),
                 // .product(name: "Methods", package: "Methods"),
                 // .product(name: "Milieu", package: "Milieu"),
                 .product(name: "DSL", package: "DSL"),

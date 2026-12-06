@@ -136,7 +136,7 @@ extension StaticDocumentDependencyIntegrator {
             append(HTML.meta(["name": "theme-color", "content": color.hex]))
         }
 
-        // JSON-LD is serialized with `<` escaped (`Site.Profile.JSON`), so
+        // JSON-LD is serialized with `<` escaped (`OrderedJSON`), so
         // the raw text can't close the script early. It goes last in the
         // head: it can be kilobytes, and nothing in the head depends on it.
         let structuredData: HTMLFragment = page.structuredData.map { document in

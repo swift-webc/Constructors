@@ -1,5 +1,5 @@
 {
-  "originHash" : "1fe10be9a52f4702f1c97a0cac6386263c37e631adafe8e93d517bb8460ad503",
+  "originHash" : "adc3c20eb91a1ce26138d21f7ea3a1a9bcf39b130e0ab36bac032d1759067a4f",
   "pins" : [
     {
       "identity" : "arguments",
@@ -224,6 +224,15 @@
       "state" : {
         "branch" : "master",
         "revision" : "cc3b5e9411676439a849926be1a9c08e26d41597"
+      }
+    },
+    {
+      "identity" : "structureddata",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/swift-webc/StructuredData.git",
+      "state" : {
+        "branch" : "master",
+        "revision" : "f588360c30c08b9259dc1cd5dbcf6f00f6e96533"
       }
     },
     {

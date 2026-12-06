@@ -1,125 +1,136 @@
 import Foundation
+import StructuredData
 
-// MARK: - JSON with a fixed key order
+// MARK: - JSON-LD
 
 public extension Site.Profile {
-    /// JSON whose objects keep declaration order, so projections are
-    /// byte-for-byte stable across builds (content addressing, caches).
-    indirect enum JSON:
-        Sendable,
-        Equatable
-    {
-        case string(String)
-        case number(Int)
-        case bool(Bool)
-        case array([JSON])
-        case object([(String, JSON)])
-        case null
+    /// The `@id` of the organization on `base` (`https://…/#organization`):
+    /// other entities refer to it instead of repeating it.
+    static func organizationID(
+        base: URL
+    ) -> String {
+        let root = base.absoluteString.hasSuffix("/") ? String(base.absoluteString.dropLast()) : base.absoluteString
+        return root + "/#organization"
+    }
 
-        public static func == (
-            lhs: JSON,
-            rhs: JSON
-        ) -> Bool {
-            lhs.rendered() == rhs.rendered()
+    /// The schema.org graph: the organization, its people (founders linked),
+    /// and its services as an offer catalog. Only values visible in
+    /// `.structuredData`. `base` is the site's canonical base.
+    func structuredData(
+        base: URL
+    ) -> Graph {
+        let root = base.absoluteString.hasSuffix("/") ? String(base.absoluteString.dropLast()) : base.absoluteString
+        let organization = Reference(Self.organizationID(base: base))
+        let scope: Target = .structuredData
+
+        func personID(_ person: Person) -> String {
+            root + "/#person-" + person.id
         }
 
-        /// Pretty with two-space indents, or compact.
-        public func rendered(
-            pretty: Bool = true
-        ) -> String {
-            var out = ""
-            write(into: &out, indent: pretty ? 0 : nil)
-            return out
+        let visiblePeople = people.filter { $0.provenance.visibility.contains(scope) }
+        let visibleServices = services.filter { $0.provenance.visibility.contains(scope) }
+
+        let address = identity.address?.visible(in: scope).map { address in
+            PostalAddress(
+                streetAddress: address.street,
+                postalCode: address.postalCode,
+                addressLocality: address.locality,
+                addressCountry: address.country
+            )
         }
 
-        private func write(
-            into out: inout String,
-            indent: Int?
-        ) {
-            func newline(_ level: Int) {
-                guard indent != nil else { return }
-                out += "\n" + String(repeating: "  ", count: level)
+        let catalog = visibleServices.map { service in
+            StructuredData.Offer(
+                itemOffered: StructuredData.Service(
+                    name: service.name,
+                    description: service.summary,
+                    url: service.page.map { root + $0.href },
+                    provider: organization
+                )
+            )
+        }
+
+        let node = Organization(
+            types: identity.types,
+            id: organization.id,
+            name: identity.name.value,
+            url: root + "/",
+            legalName: identity.legalName?.visible(in: scope),
+            logo: identity.logo.map { absolute($0, base: root) },
+            description: identity.description?.visible(in: scope),
+            email: identity.email?.visible(in: scope),
+            telephone: identity.telephone?.visible(in: scope),
+            address: address,
+            foundingDate: identity.founded?.visible(in: scope).map(\.description),
+            areaServed: identity.areaServed?.visible(in: scope) ?? [],
+            availableLanguage: identity.languages?.visible(in: scope) ?? [],
+            knowsAbout: identity.topics?.visible(in: scope) ?? [],
+            identifiers: identity.identifiers.compactMap { $0.visible(in: scope) }.map { PropertyValue(propertyID: $0.name, value: $0.value) },
+            founders: visiblePeople.filter(\.founder).map { Reference(personID($0)) },
+            sameAs: identity.profiles?.visible(in: scope)?.map(\.absoluteString) ?? [],
+            hasMap: identity.map?.visible(in: scope)?.absoluteString,
+            offerCatalog: catalog.isEmpty ? nil : OfferCatalog(name: labels.services, offers: catalog)
+        )
+
+        let persons: [any SchemaNode] = visiblePeople.map { person in
+            StructuredData.Person(
+                id: personID(person),
+                name: person.name,
+                jobTitle: person.role,
+                description: person.bio,
+                image: person.image.map { absolute($0, base: root) },
+                worksFor: organization,
+                sameAs: person.profiles.map(\.absoluteString)
+            )
+        }
+
+        return Graph([node] + persons)
+    }
+
+    /// The service a page is about (a service's own page, or a focus area's),
+    /// with its offers: a `Service` entity provided by the organization.
+    func service(
+        on page: Site.Page,
+        base: URL
+    ) -> StructuredData.Service? {
+        let root = base.absoluteString.hasSuffix("/") ? String(base.absoluteString.dropLast()) : base.absoluteString
+        let provider = Reference(Self.organizationID(base: base))
+        let areas = identity.areaServed?.visible(in: .structuredData) ?? []
+        func offers(_ offers: [Service.Offer]) -> [StructuredData.Offer] {
+            offers.map { offer in
+                StructuredData.Offer(
+                    name: offer.name,
+                    description: [offer.unit, offer.summary].compactMap { $0 }.joined(separator: ": ").nilIfEmpty,
+                    price: offer.price,
+                    priceCurrency: offer.currency,
+                    url: root + page.href
+                )
             }
-            let level = indent ?? 0
-            let separator = indent == nil ? ":" : ": "
-
-            switch self {
-            case .string(let value):
-                out += Self.quoted(value)
-            case .number(let value):
-                out += String(value)
-            case .bool(let value):
-                out += value ? "true" : "false"
-            case .null:
-                out += "null"
-            case .array(let items):
-                guard !items.isEmpty else {
-                    out += "[]"
-                    return
-                }
-                out += "["
-                for (index, item) in items.enumerated() {
-                    if index > 0 { out += "," }
-                    newline(level + 1)
-                    item.write(into: &out, indent: indent.map { _ in level + 1 })
-                }
-                newline(level)
-                out += "]"
-            case .object(let members):
-                guard !members.isEmpty else {
-                    out += "{}"
-                    return
-                }
-                out += "{"
-                for (index, member) in members.enumerated() {
-                    if index > 0 { out += "," }
-                    newline(level + 1)
-                    out += Self.quoted(member.0) + separator
-                    member.1.write(into: &out, indent: indent.map { _ in level + 1 })
-                }
-                newline(level)
-                out += "}"
+        }
+        for service in services where service.provenance.visibility.contains(.structuredData) {
+            if service.page == page {
+                return .init(name: service.name, description: service.summary, url: root + page.href, provider: provider, areaServed: areas)
+            }
+            if let focus = service.focus.first(where: { $0.page == page }) {
+                return .init(
+                    name: focus.name,
+                    description: focus.summary ?? service.summary,
+                    url: root + page.href,
+                    provider: provider,
+                    serviceType: service.name,
+                    areaServed: areas,
+                    offers: offers(focus.offers)
+                )
             }
         }
-
-        static func quoted(
-            _ text: String
-        ) -> String {
-            var out = "\""
-            for scalar in text.unicodeScalars {
-                switch scalar {
-                case "\"": out += "\\\""
-                case "\\": out += "\\\\"
-                case "\n": out += "\\n"
-                case "\r": out += "\\r"
-                case "\t": out += "\\t"
-                // `</script>` can't end an inline JSON-LD block
-                case "<": out += "\\u003c"
-                default:
-                    if scalar.value < 0x20 {
-                        out += String(format: "\\u%04x", scalar.value)
-                    } else {
-                        out.unicodeScalars.append(scalar)
-                    }
-                }
-            }
-            return out + "\""
-        }
+        return nil
     }
 }
 
-/// Builds an object, dropping members whose value is nil.
-private func object(
-    _ members: [(String, Site.Profile.JSON?)]
-) -> Site.Profile.JSON {
-    .object(members.compactMap { key, value in value.map { (key, $0) } })
-}
-
-private func strings(
-    _ values: [String]?
-) -> Site.Profile.JSON? {
-    guard let values, !values.isEmpty else { return nil }
-    return .array(values.map { .string($0) })
+private extension String {
+    var nilIfEmpty: String? {
+        isEmpty ? nil : self
+    }
 }
 
 // MARK: - Statements (facts.json)
@@ -219,11 +230,11 @@ public extension Site.Profile {
         site: String
     ) -> String {
         let visible = statements.filter { $0.provenance.visibility.contains(.facts) }
-        let json = object([
+        let json = OrderedJSON.members([
             ("site", .string(site)),
             ("organization", .string(identity.name.value)),
             ("statements", .array(visible.map { statement in
-                object([
+                OrderedJSON.members([
                     ("id", .string(statement.id)),
                     ("statement", .string(statement.statement)),
                     ("source", .string(statement.provenance.source.citation)),
@@ -232,111 +243,6 @@ public extension Site.Profile {
             })),
         ])
         return json.rendered() + "\n"
-    }
-}
-
-// MARK: - JSON-LD
-
-public extension Site.Profile {
-    /// The schema.org graph: the organization, its people (founders linked),
-    /// and its services as an offer catalog. Only values visible in
-    /// `.structuredData`. `base` is the site's canonical base.
-    func structuredData(
-        base: URL
-    ) -> JSON {
-        let root = base.absoluteString.hasSuffix("/") ? String(base.absoluteString.dropLast()) : base.absoluteString
-        let organizationID = root + "/#organization"
-        let scope: Target = .structuredData
-
-        func absolute(_ pathOrURL: String) -> String {
-            pathOrURL.hasPrefix("/") ? root + pathOrURL : pathOrURL
-        }
-
-        func personID(_ person: Person) -> String {
-            root + "/#person-" + person.id
-        }
-
-        let visiblePeople = people.filter { $0.provenance.visibility.contains(scope) }
-        let visibleServices = services.filter { $0.provenance.visibility.contains(scope) }
-
-        let address = identity.address?.visible(in: scope).map { address in
-            object([
-                ("@type", .string("PostalAddress")),
-                ("streetAddress", .string(address.street)),
-                ("postalCode", .string(address.postalCode)),
-                ("addressLocality", .string(address.locality)),
-                ("addressCountry", .string(address.country)),
-            ])
-        }
-
-        let identifiers = identity.identifiers.compactMap { $0.visible(in: scope) }.map { identifier in
-            object([
-                ("@type", .string("PropertyValue")),
-                ("propertyID", .string(identifier.name)),
-                ("value", .string(identifier.value)),
-            ])
-        }
-
-        let founders = visiblePeople.filter(\.founder).map { JSON.object([("@id", .string(personID($0)))]) }
-
-        let offers = visibleServices.map { service in
-            JSON.object([
-                ("@type", .string("Offer")),
-                ("itemOffered", object([
-                    ("@type", .string("Service")),
-                    ("name", .string(service.name)),
-                    ("description", .string(service.summary)),
-                    ("url", service.page.map { .string(root + $0.href) }),
-                    ("provider", .object([("@id", .string(organizationID))])),
-                ])),
-            ])
-        }
-
-        let types: JSON = identity.types.count == 1 ? .string(identity.types[0]) : .array(identity.types.map { .string($0) })
-
-        let organization = object([
-            ("@type", types),
-            ("@id", .string(organizationID)),
-            ("name", .string(identity.name.value)),
-            ("legalName", identity.legalName?.visible(in: scope).map { .string($0) }),
-            ("url", .string(root + "/")),
-            ("logo", identity.logo.map { .string(absolute($0)) }),
-            ("description", identity.description?.visible(in: scope).map { .string($0) }),
-            ("email", identity.email?.visible(in: scope).map { .string($0) }),
-            ("telephone", identity.telephone?.visible(in: scope).map { .string($0) }),
-            ("address", address),
-            ("foundingDate", identity.founded?.visible(in: scope).map { .string($0.description) }),
-            ("areaServed", strings(identity.areaServed?.visible(in: scope))),
-            ("availableLanguage", strings(identity.languages?.visible(in: scope))),
-            ("knowsAbout", strings(identity.topics?.visible(in: scope))),
-            ("identifier", identifiers.isEmpty ? nil : .array(identifiers)),
-            ("founder", founders.isEmpty ? nil : .array(founders)),
-            ("sameAs", strings(identity.profiles?.visible(in: scope)?.map(\.absoluteString))),
-            ("hasMap", identity.map?.visible(in: scope).map { .string($0.absoluteString) }),
-            ("hasOfferCatalog", offers.isEmpty ? nil : .object([
-                ("@type", .string("OfferCatalog")),
-                ("name", .string(labels.services)),
-                ("itemListElement", .array(offers)),
-            ])),
-        ])
-
-        let persons = visiblePeople.map { person in
-            object([
-                ("@type", .string("Person")),
-                ("@id", .string(personID(person))),
-                ("name", .string(person.name)),
-                ("jobTitle", .string(person.role)),
-                ("description", person.bio.map { .string($0) }),
-                ("image", person.image.map { .string(absolute($0)) }),
-                ("worksFor", .object([("@id", .string(organizationID))])),
-                ("sameAs", strings(person.profiles.map(\.absoluteString))),
-            ])
-        }
-
-        return .object([
-            ("@context", .string("https://schema.org")),
-            ("@graph", .array([organization] + persons)),
-        ])
     }
 }
 

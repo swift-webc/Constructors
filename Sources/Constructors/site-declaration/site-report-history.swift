@@ -1,0 +1,170 @@
+import Foundation
+import Primitives
+import Readers
+import Writers
+
+public extension Site {
+    /// What changed between two reports of a site, on the public side (what
+    /// goes live): findings added and fixed, pages added and removed, and
+    /// per page its title, description, words, weight and schema types.
+    struct ReportComparison:
+        Sendable,
+        Hashable,
+        Codable
+    {
+        public struct PageChange:
+            Sendable,
+            Hashable,
+            Codable
+        {
+            public let href: String
+            public let title: String
+            public let changes: [String]
+        }
+
+        /// "previous build" or "live".
+        public let against: String
+        public let added: [Site.Diagnostic]
+        public let fixed: [Site.Diagnostic]
+        public let pages: [PageChange]
+
+        public var isEmpty: Bool {
+            added.isEmpty && fixed.isEmpty && pages.isEmpty
+        }
+
+        /// `current` against `baseline`. A finding is the same finding when
+        /// its rule and page are (a site finding also its message), so a
+        /// changed count in a message isn't "fixed and added".
+        public init(
+            _ current: Site.BuildReport,
+            against baseline: Site.BuildReport,
+            label: String
+        ) {
+            func key(_ finding: Site.Diagnostic) -> String {
+                finding.rule.rawValue + "|" + (finding.page ?? "site:" + finding.message)
+            }
+            let now = current.publicFindings ?? current.findings
+            let before = baseline.publicFindings ?? baseline.findings
+            let nowKeys = Set(now.map(key))
+            let beforeKeys = Set(before.map(key))
+
+            self.against = label
+            self.added = now.filter { !beforeKeys.contains(key($0)) && $0.severity != .notice }
+            self.fixed = before.filter { !nowKeys.contains(key($0)) && $0.severity != .notice }
+
+            var changes: [PageChange] = []
+            let old = Dictionary(baseline.pages.map { ($0.href, $0) }, uniquingKeysWith: { first, _ in first })
+            let new = Dictionary(current.pages.map { ($0.href, $0) }, uniquingKeysWith: { first, _ in first })
+            for page in current.pages where page.inBuild {
+                guard let was = old[page.href], was.inBuild else {
+                    changes.append(.init(href: page.href, title: page.title, changes: ["new page"]))
+                    continue
+                }
+                var lines: [String] = []
+                if let a = was.metrics, let b = page.metrics {
+                    if a.title != b.title { lines.append("title: \"\(a.title)\" → \"\(b.title)\"") }
+                    if a.description != b.description { lines.append("description: \(a.descriptionLength) → \(b.descriptionLength) characters") }
+                    if a.words != b.words { lines.append("words: \(a.words) → \(b.words) (\(b.words > a.words ? "+" : "")\(b.words - a.words))") }
+                    let delta = b.pageBytes - a.pageBytes
+                    if abs(delta) >= 20_000 { lines.append("loads: \(a.pageBytes / 1000) → \(b.pageBytes / 1000) KB") }
+                    let addedTypes = Set(b.schemaTypes).subtracting(a.schemaTypes).sorted()
+                    let removedTypes = Set(a.schemaTypes).subtracting(b.schemaTypes).sorted()
+                    if !addedTypes.isEmpty || !removedTypes.isEmpty {
+                        lines.append("schema: " + (addedTypes.map { "+" + $0 } + removedTypes.map { "−" + $0 }).joined(separator: " "))
+                    }
+                }
+                if was.navigation != page.navigation { lines.append("menu: changed") }
+                if was.listing != page.listing { lines.append("listing: \(was.listing.rawValue) → \(page.listing.rawValue)") }
+                if !lines.isEmpty {
+                    changes.append(.init(href: page.href, title: page.title, changes: lines))
+                }
+            }
+            for page in baseline.pages where page.inBuild && new[page.href]?.inBuild != true {
+                changes.append(.init(href: page.href, title: page.title, changes: ["page removed"]))
+            }
+            self.pages = changes
+        }
+    }
+
+    /// Reports kept per host, so a build can say what changed: `latest.json`
+    /// (this build), `previous.json` (the build before that differed) and
+    /// `live.json` (the build that went live, copied there by the live
+    /// deploy). The directory is `SITE_REPORTS`; without it nothing is read
+    /// or written (local builds, the CLI, live itself).
+    struct ReportHistory:
+        Sendable
+    {
+        public let directory: URL
+
+        public init(
+            directory: URL
+        ) {
+            self.directory = directory
+        }
+
+        /// The history `SITE_REPORTS` names, if any.
+        public static var environment: ReportHistory? {
+            guard let path = ProcessInfo.processInfo.environment["SITE_REPORTS"], !path.isEmpty else { return nil }
+            return ReportHistory(directory: URL(fileURLWithPath: (path as NSString).expandingTildeInPath))
+        }
+
+        func url(
+            _ host: String,
+            _ name: String
+        ) -> URL {
+            directory.appendingPathComponent(host).appendingPathComponent(name + ".json")
+        }
+
+        public func load(
+            _ host: String,
+            _ name: String
+        ) -> Site.BuildReport? {
+            guard let text = try? TextFileReader(url(host, name)).read(options: .init(missingFilePolicy: .returnEmpty)).text,
+                  !text.isEmpty
+            else {
+                return nil
+            }
+            return try? JSONDecoder().decode(Site.BuildReport.self, from: Data(text.utf8))
+        }
+
+        func save(
+            _ report: Site.BuildReport,
+            _ host: String,
+            _ name: String
+        ) throws {
+            _ = try FileWriter(url(host, name)).write(try report.json(), options: .overwriteWithoutBackup)
+        }
+
+        /// `report` with its comparisons against the previous build and live,
+        /// kept as the latest. The latest so far becomes the previous only
+        /// when this build differs from it (a restart keeps the history).
+        public func record(
+            _ report: Site.BuildReport
+        ) throws -> Site.BuildReport {
+            let host = report.host
+            var previous = load(host, "previous")
+            if let latest = load(host, "latest"), latest.withoutComparisons != report.withoutComparisons {
+                try save(latest.withoutComparisons, host, "previous")
+                previous = latest
+            }
+
+            var recorded = report.withoutComparisons
+            recorded.comparisons = [
+                previous.map { Site.ReportComparison(report, against: $0, label: "previous build") },
+                load(host, "live").map { Site.ReportComparison(report, against: $0, label: "live") },
+            ].compactMap { $0 }
+            try save(recorded.withoutComparisons, host, "latest")
+            return recorded
+        }
+    }
+}
+
+public extension Site.BuildReport {
+    /// The report without its comparisons (what a build is, not how it
+    /// relates to others).
+    var withoutComparisons: Site.BuildReport {
+        var copy = self
+        copy.comparisons = []
+        return copy
+    }
+}

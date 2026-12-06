@@ -177,5 +177,31 @@ extension ConstructorsFlowSuite {
                 let loose = Site.Diagnostics(thresholds: .init(titleLength: 1...200))
                 try Expect.true(!FixtureInspected.diagnose(tree, in: .public, settings: loose).contains { $0.rule == .titleLength }, "thresholds.per-site")
             }
+
+            Step(
+                "a kept history compares a build with the previous one and live"
+            ) {
+                let directory = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("constructors-history-\(UUID().uuidString)")
+                let history = Site.ReportHistory(directory: directory)
+                let tree = try FixtureInspected.tree(in: .public)
+                let clean = Site.Evaluation(findings: [], checks: [], metrics: [:])
+                let broken = Site.Evaluation(
+                    findings: [Site.Diagnostic(rule: .titleLength, severity: .warning, page: "/about/", message: "short")],
+                    checks: [],
+                    metrics: [:]
+                )
+                let first = FixtureInspected.buildReport(in: .test, evaluation: clean, publicEvaluation: clean, tree: tree)
+                let second = FixtureInspected.buildReport(in: .test, evaluation: broken, publicEvaluation: broken, tree: tree)
+
+                let recordedFirst = try history.record(first)
+                try Expect.true(recordedFirst.comparisons.isEmpty, "history.first-has-none")
+                let recordedSecond = try history.record(second)
+                let previous = recordedSecond.comparisons.first { $0.against == "previous build" }
+                try Expect.equal(previous?.added.map(\.rule), [.titleLength], "history.added")
+                // a restart with the same build keeps the comparison
+                let again = try history.record(second)
+                try Expect.equal(again.comparisons.first?.added.count, 1, "history.restart-keeps")
+                try Expect.true(history.load(FixtureInspected.host, "latest") != nil, "history.saved")
+            }
         }
 }

@@ -62,6 +62,9 @@ public extension Site {
         /// What each check ran on in this build, and in the public build.
         public let checks: [Site.CheckRun]
         public let publicChecks: [Site.CheckRun]?
+        /// Against the previous build and live, when a history is kept
+        /// (`Site.ReportHistory`).
+        public var comparisons: [Site.ReportComparison] = []
 
         public func page(
             _ href: String
@@ -166,10 +169,18 @@ public extension Site.Declaring {
             publicEvaluation = Site.Evaluation(findings: failure.findings, checks: [], metrics: [:])
         }
 
+        var report = buildReport(in: environment, evaluation: evaluation, publicEvaluation: publicEvaluation, tree: tree)
+        // what changed since the previous build and live, where a history
+        // is kept; a history that can't be read or written doesn't stop the
+        // build
+        if let history = Site.ReportHistory.environment {
+            report = (try? history.record(report)) ?? report
+        }
+
         var tree = tree
         try addInspection(
             inspection,
-            report: buildReport(in: environment, evaluation: evaluation, publicEvaluation: publicEvaluation, tree: tree),
+            report: report,
             to: &tree
         )
         return tree

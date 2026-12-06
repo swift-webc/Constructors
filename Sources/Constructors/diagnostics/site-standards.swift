@@ -70,6 +70,8 @@ public extension Site {
         public let words: Int
         /// Words before the first `<h2>` in the main content.
         public let introWords: Int
+        public let title: String
+        public let description: String
         public let titleLength: Int
         public let descriptionLength: Int
         /// The document's bytes.
@@ -666,6 +668,8 @@ extension Site.Declaring {
             metrics[href] = Site.PageMetrics(
                 words: words.count,
                 introWords: intro.count,
+                title: title,
+                description: description,
                 titleLength: title.count,
                 descriptionLength: description.count,
                 htmlBytes: htmlBytes,

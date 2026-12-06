@@ -830,7 +830,12 @@ extension Site.Declaring {
                 let jaccard = Double(shared) / Double(runsA.union(runsB).count)
                 let contained = Double(shared) / Double(min(runsA.count, runsB.count))
                 let percent = Int((jaccard * 100).rounded())
-                if jaccard >= thresholds.nearDuplicate || contained >= thresholds.contained {
+                // a page inside another counts when it has text of its own: an
+                // index that lists its children is meant to repeat them
+                let shorterHref = runsA.count <= runsB.count ? a : b
+                let listsOthers = [Site.Page.Kind.hub, .home].contains(declared[shorterHref]?.kind ?? .article) || shorterHref == "/"
+                let containedCounts = min(runsA.count, runsB.count) >= 100 && !listsOthers
+                if jaccard >= thresholds.nearDuplicate || (containedCounts && contained >= thresholds.contained) {
                     let shorter = runsA.count <= runsB.count ? a : b
                     report(.nearDuplicate, shorter, "\(Int((contained * 100).rounded()))% of its text is also on \(shorter == a ? b : a) (\(percent)% alike)")
                 } else if jaccard >= thresholds.similar {

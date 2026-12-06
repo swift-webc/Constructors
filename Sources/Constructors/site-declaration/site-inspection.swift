@@ -48,6 +48,8 @@ public extension Site {
             public let navigation: Navigation
             /// Measurements in this build (words, sizes, schema types).
             public let metrics: Site.PageMetrics?
+            public let kind: Site.Page.Kind?
+            public let terms: [String]
         }
 
         public let host: String
@@ -220,7 +222,9 @@ public extension Site.Declaring {
                     noindex: isNoindex(page, in: environment),
                     markdown: markdown.contains(page.markdownHref),
                     navigation: status(page),
-                    metrics: evaluation.metrics[page.href]
+                    metrics: evaluation.metrics[page.href],
+                    kind: page.kind,
+                    terms: page.terms
                 )
             },
             findings: evaluation.findings,

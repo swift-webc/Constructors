@@ -33,6 +33,12 @@ public extension Site {
         /// the form existing sites keep); nil for a directory page
         /// (`/contact/`).
         public let filetype: AnyFileType?
+        /// What sort of page it is, for the checks that depend on it (the
+        /// structured data it should carry, whether it may be short).
+        public let kind: Kind?
+        /// What the page should be found for, the primary term first: the
+        /// term checks (title, h1, intro, one page per term) read them.
+        public let terms: [String]
 
         public init(
             host: String,
@@ -41,7 +47,9 @@ public extension Site {
             summary: String? = nil,
             audience: Audience = .everyone,
             listing: Listing = .listed,
-            file filetype: AnyFileType? = nil
+            file filetype: AnyFileType? = nil,
+            kind: Kind? = nil,
+            terms: [String] = []
         ) {
             self.host = host
             self.path = path
@@ -50,6 +58,8 @@ public extension Site {
             self.audience = audience
             self.listing = listing
             self.filetype = filetype
+            self.kind = kind
+            self.terms = terms
         }
 
         public init<Declared: Site.Declaring>(
@@ -59,7 +69,9 @@ public extension Site {
             summary: String? = nil,
             audience: Audience = .everyone,
             listing: Listing = .listed,
-            file filetype: AnyFileType? = nil
+            file filetype: AnyFileType? = nil,
+            kind: Kind? = nil,
+            terms: [String] = []
         ) {
             self.init(
                 host: Declared.host,
@@ -68,7 +80,9 @@ public extension Site {
                 summary: summary,
                 audience: audience,
                 listing: listing,
-                file: filetype
+                file: filetype,
+                kind: kind,
+                terms: terms
             )
         }
 
@@ -126,6 +140,57 @@ public extension Site {
         }
     }
 
+}
+
+public extension Site.Page {
+    /// What sort of page it is.
+    enum Kind:
+        String,
+        Sendable,
+        Hashable,
+        Codable,
+        CaseIterable
+    {
+        case home
+        /// One service or offer.
+        case service
+        /// A page that lists others (an overview, a category).
+        case hub
+        case article
+        /// An interactive tool or calculator.
+        case tool
+        case contact
+        case about
+        /// Where the business works.
+        case area
+        case reviews
+        case news
+        case legal
+        /// Sourced figures on one topic.
+        case statistics
+
+        /// The JSON-LD types a page of this kind should carry (any one of
+        /// them); empty when nothing is expected.
+        public var expectedSchema: [String] {
+            switch self {
+            case .home: return ["Organization", "LocalBusiness", "ProfessionalService"]
+            case .service: return ["Service", "Offer", "Product"]
+            case .hub: return ["ItemList", "CollectionPage"]
+            case .article: return ["Article", "BlogPosting", "NewsArticle"]
+            case .reviews: return ["AggregateRating", "Review"]
+            case .statistics: return ["Dataset", "Article"]
+            case .tool, .contact, .about, .area, .news, .legal: return []
+            }
+        }
+
+        /// Kinds that may be short (no thin-content check).
+        public var mayBeShort: Bool {
+            switch self {
+            case .tool, .contact, .legal, .reviews: return true
+            default: return false
+            }
+        }
+    }
 }
 
 public extension Site {

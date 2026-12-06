@@ -137,7 +137,7 @@ extension ConstructorsFlowSuite {
                 let tree = try FixtureInspected.tree(in: .public)
                 let evaluation = FixtureInspected.evaluate(tree, in: .public)
                 let ran = Set(evaluation.checks.map(\.rule))
-                try Expect.true(Site.DiagnosticRule.standards.allSatisfy { $0 == .napConsistent || $0 == .schemaBreadcrumb || $0 == .schemaParse || $0 == .openGraphURL || $0 == .titleFrontLoaded || ran.contains($0) }, "standards.ran")
+                try Expect.true(Site.DiagnosticRule.standards.allSatisfy { [.napConsistent, .schemaBreadcrumb, .schemaParse, .openGraphURL, .titleFrontLoaded, .termTitle, .termHeading, .termIntro, .termCannibalization, .schemaExpected].contains($0) || ran.contains($0) }, "standards.ran")
                 try Expect.true(evaluation.checks.first { $0.rule == .titleLength }?.pages.contains("/about/") == true, "standards.applied-pages")
                 func has(_ rule: Site.DiagnosticRule) -> Bool { evaluation.findings.contains { $0.rule == rule && $0.page == "/about/" } }
                 try Expect.true(has(.fragment), "standards.fragment")
@@ -145,6 +145,9 @@ extension ConstructorsFlowSuite {
                 try Expect.true(has(.assetBroken), "standards.asset-broken")
                 try Expect.true(has(.imageDimensions), "standards.image-dimensions")
                 try Expect.true(!has(.imageAlt), "standards.empty-alt-ok")
+                try Expect.true(evaluation.findings.contains { $0.rule == .declared && $0.page == "/about/" && $0.severity == .notice }, "standards.needs-declaration")
+                let kinds = Site.Page(FixtureInspected.self, path: ["x"], title: "X", kind: .article, terms: ["x"])
+                try Expect.equal(kinds.kind?.expectedSchema.first, "Article", "standards.kind-schema")
                 try Expect.true(
                     !evaluation.findings.contains { Site.DiagnosticRule.standards.contains($0.rule) && $0.severity == .error },
                     "standards.never-error"

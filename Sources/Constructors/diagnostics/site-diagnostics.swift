@@ -282,6 +282,12 @@ public extension Site.DiagnosticRule {
         case .tabindex: return "No positive tabindex"
         case .ariaHiddenFocusable: return "Nothing focusable is aria-hidden"
         case .napConsistent: return "Phone links match the declared phone number"
+        case .declared: return "Listed pages declare their kind and target terms"
+        case .termTitle: return "The primary term is in the title"
+        case .termHeading: return "A declared term is in the h1"
+        case .termIntro: return "A declared term is in the first 100 words"
+        case .termCannibalization: return "No two pages share a primary term"
+        case .schemaExpected: return "Pages carry the structured data their kind expects"
         default: return rawValue
         }
     }

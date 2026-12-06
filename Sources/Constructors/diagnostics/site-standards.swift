@@ -124,6 +124,12 @@ public extension Site.DiagnosticRule {
     static let tabindex: Self = "a11y.tabindex"
     static let ariaHiddenFocusable: Self = "a11y.aria_hidden_focusable"
     static let napConsistent: Self = "facts.nap_consistent"
+    static let declared: Self = "meta.declared"
+    static let termTitle: Self = "term.title"
+    static let termHeading: Self = "term.h1"
+    static let termIntro: Self = "term.intro"
+    static let termCannibalization: Self = "term.cannibalization"
+    static let schemaExpected: Self = "schema.expected"
 
     /// The standards (2026-12-05 first batch): warnings and notices only, so
     /// none of them can stop a public build until it is promoted.
@@ -138,6 +144,7 @@ public extension Site.DiagnosticRule {
         .htmlSize, .pageWeight, .scriptBlocking, .assetSize,
         .lang, .singleMain, .controlName, .formLabel, .tabindex, .ariaHiddenFocusable,
         .napConsistent,
+        .declared, .termTitle, .termHeading, .termIntro, .termCannibalization, .schemaExpected,
     ]
 
     /// Standards that only advise.
@@ -145,6 +152,7 @@ public extension Site.DiagnosticRule {
         .titleFrontLoaded, .twitterCard, .headingSkip, .thin, .introLength, .aiGiveaways,
         .emDash, .labelLists, .anchorGeneric, .weakInlinks, .noOutlinks,
         .schemaOrganization, .schemaBreadcrumb, .assetSize,
+        .declared, .termHeading, .termIntro, .schemaExpected,
     ]
 }
 
@@ -425,8 +433,10 @@ extension Site.Declaring {
             let intro = Self.words(main.map { mainText($0.children, stopAtH2: true) } ?? "")
             let text = (main.map { mainText($0.children, stopAtH2: false) } ?? "").lowercased()
             if isListed {
-                apply(.thin, href)
-                if words.count < thresholds.thinWords {
+                if page.kind?.mayBeShort != true {
+                    apply(.thin, href)
+                }
+                if page.kind?.mayBeShort != true, words.count < thresholds.thinWords {
                     report(.thin, href, "\(words.count) words in the main content (\(thresholds.thinWords) or more)")
                 }
                 apply(.introLength, href)
@@ -455,6 +465,38 @@ extension Site.Declaring {
                 }.count
                 if labelled > 2 {
                     report(.labelLists, href, "\(labelled) list items start with a bold \"Label:\"")
+                }
+            }
+
+            // declarations: kind and terms
+            if isListed {
+                apply(.declared, href)
+                let missing = [page.kind == nil ? "kind" : nil, page.terms.isEmpty ? "terms" : nil].compactMap { $0 }
+                if !missing.isEmpty {
+                    report(.declared, href, "declares no \(missing.joined(separator: " or "))")
+                }
+                if let primary = page.terms.first?.lowercased() {
+                    let terms = page.terms.map { $0.lowercased() }
+                    apply(.termTitle, href)
+                    if !title.lowercased().contains(primary) {
+                        report(.termTitle, href, "\"\(primary)\" isn't in the title \"\(title)\"")
+                    }
+                    apply(.termHeading, href)
+                    let h1 = shown.first { $0.element.tag == .h1 }.map { HTMLWalk.text($0.element.children).lowercased() } ?? ""
+                    if !terms.contains(where: h1.contains) {
+                        report(.termHeading, href, "no declared term in the h1 \"\(h1)\"")
+                    }
+                    apply(.termIntro, href)
+                    let opening = words.prefix(100).joined(separator: " ").lowercased()
+                    if !terms.contains(where: opening.contains) {
+                        report(.termIntro, href, "no declared term in the first 100 words")
+                    }
+                }
+                if let kind = page.kind, !kind.expectedSchema.isEmpty {
+                    apply(.schemaExpected, href)
+                    if !kind.expectedSchema.contains(where: { expected in types.contains { $0.contains(expected) } }) {
+                        report(.schemaExpected, href, "a \(kind.rawValue) page carries none of \(kind.expectedSchema.joined(separator: ", "))")
+                    }
                 }
             }
 
@@ -630,6 +672,20 @@ extension Site.Declaring {
                 pageBytes: pageBytes,
                 schemaTypes: Array(Set(types)).sorted()
             )
+        }
+
+        // one page per primary term
+        var byTerm: [String: [String]] = [:]
+        for page in visible where listed.contains(page.href) {
+            if let primary = page.terms.first?.lowercased() {
+                byTerm[primary, default: []].append(page.href)
+                apply(.termCannibalization, page.href)
+            }
+        }
+        for (term, pages) in byTerm.sorted(by: { $0.key < $1.key }) where pages.count > 1 {
+            for href in pages {
+                report(.termCannibalization, href, "\"\(term)\" is also the primary term of \(pages.filter { $0 != href }.joined(separator: ", "))")
+            }
         }
 
         // the site: sitemap and robots against the declaration

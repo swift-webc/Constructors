@@ -102,10 +102,18 @@ public extension Site {
             self.directory = directory
         }
 
-        /// The history `SITE_REPORTS` names, if any.
+        /// The history `SITE_REPORTS` names, if any. A relative path is under
+        /// the service's data root (`RUNTIME_DIRECTORY`, set per tier by the
+        /// runtime), so one setting serves every tier.
         public static var environment: ReportHistory? {
-            guard let path = ProcessInfo.processInfo.environment["SITE_REPORTS"], !path.isEmpty else { return nil }
-            return ReportHistory(directory: URL(fileURLWithPath: (path as NSString).expandingTildeInPath))
+            let variables = ProcessInfo.processInfo.environment
+            guard let path = variables["SITE_REPORTS"], !path.isEmpty else { return nil }
+            let expanded = (path as NSString).expandingTildeInPath
+            if expanded.hasPrefix("/") {
+                return ReportHistory(directory: URL(fileURLWithPath: expanded))
+            }
+            guard let root = variables["RUNTIME_DIRECTORY"], !root.isEmpty else { return nil }
+            return ReportHistory(directory: URL(fileURLWithPath: root).appendingPathComponent(expanded))
         }
 
         func url(

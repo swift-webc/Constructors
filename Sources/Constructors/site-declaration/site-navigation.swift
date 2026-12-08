@@ -144,6 +144,21 @@ public extension Site {
         public let exclusions: [Site.Page: String]
         public let issues: [Issue]
 
+        /// A tree as given: for renderers' tests and previews (a concept page
+        /// drawing a site's navigation); a site's own tree comes from
+        /// `navigationTree(in:)`.
+        public init(
+            home: Item? = nil,
+            items: [Item],
+            exclusions: [Site.Page: String] = [:],
+            issues: [Issue] = []
+        ) {
+            self.home = home
+            self.items = items
+            self.exclusions = exclusions
+            self.issues = issues
+        }
+
         /// The top-level items to the item for `page`; empty when the page
         /// isn't in the tree (unlisted, internal, excluded) or is the home.
         public func trail(

@@ -31,7 +31,7 @@ let package = Package(
         .package(url: "https://github.com/swift-lco/IO.git", branch: "master"),
         .package(url: "https://github.com/swift-lco/Version.git", branch: "master"),
         .package(url: "https://github.com/swift-lco/Path.git", branch: "master"),
-        .package(url: "https://github.com/swift-webc/ProtocolComponents.git", branch: "master"),
+        .package(url: "https://github.com/swift-lco/URI.git", branch: "master"),
 
         .package(url: "https://github.com/swift-lco/Partition.git", branch: "master"),
     ],
@@ -56,7 +56,7 @@ let package = Package(
                 .product(name: "Version", package: "Version"),
                 .product(name: "Path", package: "Path"),
                 .product(name: "PathWeb", package: "Path"),
-                .product(name: "ProtocolComponents", package: "ProtocolComponents"),
+                .product(name: "URI", package: "URI"),
 
                 .product(name: "PartitionFrame", package: "Partition"),
             ],

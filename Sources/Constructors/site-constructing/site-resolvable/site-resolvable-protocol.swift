@@ -1,5 +1,5 @@
 import Path
-import ProtocolComponents
+import URI
 
 public protocol SiteResolvable: Codable, Sendable, CaseIterable, RawRepresentable where RawValue == String {
     var site_id: String { get }
@@ -8,9 +8,14 @@ public protocol SiteResolvable: Codable, Sendable, CaseIterable, RawRepresentabl
     func copyables_from_public() -> [CopyableResource]
     func site_object() throws -> any SiteObject.Type
 
-    var protocol_component: HTTPProtocolComponent? { get }
-    var tld_component: TopLevelDomainComponent? { get }
+    /// The host name without its top-level domain (`docs.hondenmeesters`).
     var web_root_component: String { get }
+
+    /// The top-level domain, without a dot (`nl`, `co.uk`).
+    var top_level_domain: String { get }
+
+    /// Where the site is served (`https://docs.hondenmeesters.nl`).
+    var origin: URI.Origin { get }
 
     func compose_address(appending path: StandardPath?) -> String
     func address(for identifier: (any TargetIdentifying)?) -> String

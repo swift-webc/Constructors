@@ -1,6 +1,4 @@
 import Path
-import PathWeb
-import ProtocolComponents
 
 public extension BundleHTMLDocumentStyle {
     @available(

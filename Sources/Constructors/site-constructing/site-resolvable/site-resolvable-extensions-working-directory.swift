@@ -21,13 +21,7 @@ extension SiteResolvable {
             target.append("test.")
         }
 
-        target.append(web_root_component) 
-
-        // if a non-nil TLD, append TLD
-        // kept nillable in case you don't want to add it in some paths (non-web targets)
-        if let tld = tld_component {
-            target.append(tld.component)
-        }
+        target.append(origin.host.value)
 
         strs.append(target) // either test.<hondenmeesters.nl> or without test
 

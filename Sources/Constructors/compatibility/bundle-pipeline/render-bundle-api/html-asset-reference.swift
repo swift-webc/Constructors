@@ -1,10 +1,19 @@
 import Path
 import PathWeb
-import ProtocolComponents
+import URI
 
 public struct HTMLAssetReference: Sendable, Equatable, ExpressibleByStringLiteral {
     public enum Value: Sendable, Equatable {
-        case web(WebReference)
+        /// A path on the current site; its relativity is chosen when rendered.
+        case path(
+            StandardPath,
+            query: URI.Query?,
+            fragment: URI.Fragment?
+        )
+
+        /// A full address (another site, an external resource).
+        case uri(URI)
+
         case raw(String)
     }
 
@@ -23,17 +32,19 @@ public struct HTMLAssetReference: Sendable, Equatable, ExpressibleByStringLitera
         _ path: StandardPath,
         options: HTMLAssetReferenceOptions? = nil
     ) {
-        self.value = .web(
-            .local(path)
+        self.value = .path(
+            path,
+            query: nil,
+            fragment: nil
         )
         self.options = options
     }
 
     public init(
-        _ web: WebReference,
+        _ uri: URI,
         options: HTMLAssetReferenceOptions? = nil
     ) {
-        self.value = .web(web)
+        self.value = .uri(uri)
         self.options = options
     }
 
@@ -63,15 +74,14 @@ public struct HTMLAssetReference: Sendable, Equatable, ExpressibleByStringLitera
     }
 
     public static func absolute(
-        origin: WebOrigin,
+        origin: URI.Origin,
         path: StandardPath = StandardPath(),
-        query: [WebQueryItem] = [],
-        fragment: String? = nil,
+        query: URI.Query? = nil,
+        fragment: URI.Fragment? = nil,
         options: HTMLAssetReferenceOptions? = nil
     ) -> Self {
         Self(
-            .absolute(
-                origin: origin,
+            origin.uri(
                 path: path,
                 query: query,
                 fragment: fragment
@@ -83,13 +93,13 @@ public struct HTMLAssetReference: Sendable, Equatable, ExpressibleByStringLitera
     public static func versioned(
         _ path: StandardPath,
         version: String,
-        fragment: String? = nil,
+        fragment: URI.Fragment? = nil,
         options: HTMLAssetReferenceOptions? = nil
     ) -> Self {
         Self(
-            .versioned(
+            value: .path(
                 path,
-                version: version,
+                query: .version(version),
                 fragment: fragment
             ),
             options: options
@@ -113,6 +123,27 @@ public struct HTMLAssetReference: Sendable, Equatable, ExpressibleByStringLitera
             value: value,
             options: options
         )
+    }
+
+    /// The text for an `href`/`src` attribute.
+    public func rendered(
+        as relativity: PathRelativity
+    ) -> String {
+        switch value {
+        case .path(let path, let query, let fragment):
+            return URI.Reference.local(
+                path,
+                as: relativity,
+                query: query,
+                fragment: fragment
+            ).raw
+
+        case .uri(let uri):
+            return uri.raw
+
+        case .raw(let value):
+            return value
+        }
     }
 }
 

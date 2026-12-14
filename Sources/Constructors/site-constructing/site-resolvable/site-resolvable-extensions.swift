@@ -1,56 +1,51 @@
 import Foundation
 import Path
-import ProtocolComponents
+import PathWeb
 import Primitives
+import URI
 
 public extension SiteResolvable {
     var site_id: String { rawValue }
 }
 
 public extension SiteResolvable {
-    var protocol_component: HTTPProtocolComponent? {
-        return .https
-    }
-
-    var tld_component: TopLevelDomainComponent? {
-        return .nl
-    }
-
     var web_root_component: String {
-        return self.rawValue.replacingUnderscores()
+        rawValue.replacingOccurrences(
+            of: "_",
+            with: "."
+        )
+    }
+
+    var top_level_domain: String {
+        "nl"
+    }
+
+    var origin: URI.Origin {
+        .https(
+            host: .name(
+                web_root_component + "." + top_level_domain
+            )
+        )
     }
 }
 
 public extension SiteResolvable {
+    /// The absolute address of `path` on this site; `…/index.html` is
+    /// addressed as its directory (`…/`). Without a path, the site root.
     func compose_address(
         appending path: StandardPath? = nil
     ) -> String {
-        var res: [String] = []
-        if let p = protocol_component {
-            res.append(p.component)
-        }
-        res.append(web_root_component)
-        if let tld = tld_component {
-            res.append(tld.component)
-        }
-        
-        if let path {
-            res.append(path.rendered(asRootPath: true))
-        } else {
-            var str = res.joined()
-            if !str.hasSuffix("/") {
-                str.append("/")
-            }
-            return str
+        guard let path else {
+            return origin.uri(path: URI.Path.root).raw
         }
 
-        var str = res.joined()
+        var address = origin.uri(path: path).raw
 
-        if str.hasSuffix("/index.html") {
-            str.removeLast("index.html".count)
+        if address.hasSuffix("/index.html") {
+            address.removeLast("index.html".count)
         }
 
-        return str
+        return address
     }
 
     func address(

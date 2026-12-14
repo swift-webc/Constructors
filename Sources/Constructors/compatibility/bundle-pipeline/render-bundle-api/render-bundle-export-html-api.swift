@@ -475,15 +475,9 @@ public extension RenderBundle.ExportAPI.DocumentAPI {
         ) -> String {
             let effective_options = reference.options ?? options
 
-            switch reference.value {
-                case .raw(let value):
-                    return value
-
-                case .web(let reference):
-                    return reference.render(
-                        as: effective_options.relativity
-                    )
-            }
+            return reference.rendered(
+                as: effective_options.relativity
+            )
         }
     }
 }

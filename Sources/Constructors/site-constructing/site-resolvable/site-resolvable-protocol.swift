@@ -8,13 +8,10 @@ public protocol SiteResolvable: Codable, Sendable, CaseIterable, RawRepresentabl
     func copyables_from_public() -> [CopyableResource]
     func site_object() throws -> any SiteObject.Type
 
-    /// The host name without its top-level domain (`docs.hondenmeesters`).
-    var web_root_component: String { get }
+    /// The host the site is served on (`docs.hondenmeesters.nl`).
+    var host: URI.Host { get }
 
-    /// The top-level domain, without a dot (`nl`, `co.uk`).
-    var top_level_domain: String { get }
-
-    /// Where the site is served (`https://docs.hondenmeesters.nl`).
+    /// Where the site is served; defaults to `https` on `host`.
     var origin: URI.Origin { get }
 
     func compose_address(appending path: StandardPath?) -> String

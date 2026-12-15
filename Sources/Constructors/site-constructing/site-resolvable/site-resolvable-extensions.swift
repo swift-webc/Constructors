@@ -9,22 +9,9 @@ public extension SiteResolvable {
 }
 
 public extension SiteResolvable {
-    var web_root_component: String {
-        rawValue.replacingOccurrences(
-            of: "_",
-            with: "."
-        )
-    }
-
-    var top_level_domain: String {
-        "nl"
-    }
-
     var origin: URI.Origin {
         .https(
-            host: .name(
-                web_root_component + "." + top_level_domain
-            )
+            host: host
         )
     }
 }

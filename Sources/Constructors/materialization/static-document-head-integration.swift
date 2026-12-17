@@ -111,9 +111,13 @@ extension StaticDocumentDependencyIntegrator {
             if let canonical {
                 append(HTML.meta(["property": "og:url", "content": canonical]))
             }
-            if let image, let url = absolute(image) {
-                append(HTML.meta(["property": "og:image", "content": url]))
+            let shared = image.flatMap(absolute)
+            if let shared {
+                append(HTML.meta(["property": "og:image", "content": shared]))
             }
+            // X and others read Open Graph for the rest; the card's kind
+            // is their own tag (a large image when there is one)
+            append(HTML.meta(["name": "twitter:card", "content": shared == nil ? "summary" : "summary_large_image"]))
         }
 
         if let icon = site.icon {

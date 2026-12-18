@@ -151,6 +151,7 @@ extension ConstructorsFlowSuite {
                 try Expect.true(fields.contains { $0.contains("5 fields") }, "home.fields-counted-without-honeypot-and-consent")
                 try Expect.true(fields.contains { $0.contains("first and last") }, "home.fields-split-name")
                 try Expect.true(fields.contains { $0.contains("phone before email") }, "home.fields-order")
+                try Expect.true(evaluation.findings.contains { $0.rule == .conversionProofCarousel && $0.page == "/" && $0.message.contains("holds 2 reviews") }, "home.carousel-counts-cards")
                 try Expect.true(evaluation.findings.contains { $0.rule == .conversionNavigation && $0.message.contains("8 items") }, "site.navigation-size")
                 try Expect.true(evaluation.findings.contains { $0.rule == .conversionNavigation && $0.message.contains("home") }, "site.navigation-home")
                 try Expect.true(evaluation.findings.contains { $0.rule == .conversionMotion && $0.message.contains("endless") }, "site.motion")

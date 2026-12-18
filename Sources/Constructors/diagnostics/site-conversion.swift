@@ -395,9 +395,9 @@ extension Site.Declaring {
                 }
             }
             apply(.conversionParagraphs, href)
-            let long = main.filter { $0.element.tag == .p && words(HTMLWalk.text($0.element.children)).count > thresholds.paragraphWords }
-            if !long.isEmpty {
-                report(.conversionParagraphs, href, "\(long.count) paragraph\(long.count == 1 ? "" : "s") over \(thresholds.paragraphWords) words")
+            let long = mainElement.map { Self.longParagraphs($0.children, over: thresholds.paragraphWords) } ?? 0
+            if long > 0 {
+                report(.conversionParagraphs, href, "\(long) paragraph\(long == 1 ? "" : "s") over \(thresholds.paragraphWords) words")
             }
 
             // forms
@@ -449,9 +449,7 @@ extension Site.Declaring {
             }
 
             // proof: rails, links away, attribution
-            let reviews = body.filter { located in
-                located.element.tag == .blockquote || (located.element.attrs.value(for: "class") ?? "").split(separator: " ").contains { $0.contains("review") || $0.contains("testimonial") }
-            }
+            let reviews = body.filter { Self.isReview($0.element) }
             if !reviews.isEmpty {
                 apply(.conversionProofCarousel, href)
                 var rails: Set<String> = []
@@ -460,10 +458,8 @@ extension Site.Declaring {
                     let named = classes.first { name in sideways.contains(name) || ["carousel", "slider", "swiper", "slick", "splide", "ticker", "marquee"].contains(where: name.contains) }
                         ?? (located.element.attrs.value(for: "aria-roledescription") == "carousel" ? "carousel" : nil)
                     guard let named else { continue }
-                    let holds = HTMLWalk.elements(located.element.children).filter { child in
-                        child.tag == .blockquote || (child.attrs.value(for: "class") ?? "").contains("review") || (child.attrs.value(for: "class") ?? "").contains("testimonial")
-                    }.count
-                    if holds > 0 { rails.insert("\(named) holds \(holds) review elements") }
+                    let holds = Self.reviewCards(located.element.children)
+                    if holds > 0 { rails.insert("\(named) holds \(holds) review\(holds == 1 ? "" : "s")") }
                 }
                 for rail in rails.sorted() {
                     report(.conversionProofCarousel, href, rail + "; lay them out in the open (a wall, \"meer\" on mobile)")
@@ -593,6 +589,65 @@ extension Site.Declaring {
             }
         }
         visit(nodes, attributed: false)
+        return count
+    }
+
+    /// Whether an element is a review or testimonial: a quote, or a block
+    /// named so (its parts, `review__…`, are not).
+    static func isReview(
+        _ element: HTMLElement
+    ) -> Bool {
+        element.tag == .blockquote
+            || (element.attrs.value(for: "class") ?? "").split(separator: " ").contains { token in
+                !token.contains("__") && (token.contains("review") || token.contains("testimonial"))
+            }
+    }
+
+    /// Reviews among `nodes`, each counted once (a quote inside a review
+    /// card is the same review).
+    static func reviewCards(
+        _ nodes: [any HTMLNode]
+    ) -> Int {
+        var count = 0
+        func visit(_ nodes: [any HTMLNode]) {
+            for node in nodes {
+                guard let element = node as? HTMLElement else {
+                    visit(HTMLWalk.wrapped(node))
+                    continue
+                }
+                if isReview(element) {
+                    count += 1
+                    continue
+                }
+                visit(element.children)
+            }
+        }
+        visit(nodes)
+        return count
+    }
+
+    /// Paragraphs of the page's own prose over `limit` words: quoted
+    /// reviews, chrome and hidden parts left out.
+    static func longParagraphs(
+        _ nodes: [any HTMLNode],
+        over limit: Int
+    ) -> Int {
+        var count = 0
+        func visit(_ nodes: [any HTMLNode]) {
+            for node in nodes {
+                guard let element = node as? HTMLElement else {
+                    visit(HTMLWalk.wrapped(node))
+                    continue
+                }
+                if isReview(element) || [.template, .dialog, .nav, .header, .footer, .script, .style].contains(element.tag) || element.attrs.value(for: "popover") != nil { continue }
+                if element.tag == .p, words(HTMLWalk.text(element.children)).count > limit {
+                    count += 1
+                    continue
+                }
+                visit(element.children)
+            }
+        }
+        visit(nodes)
         return count
     }
 

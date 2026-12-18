@@ -1,3 +1,4 @@
+import DSL
 import Foundation
 import HTML
 import Path
@@ -145,6 +146,9 @@ public extension Site.DiagnosticRule {
     static let nearDuplicate: Self = "content.near_duplicate"
     static let similar: Self = "content.similar"
     static let imageDistortion: Self = "img.distortion"
+    /// A `data-type` or `data-band` the theme doesn't know: the page and
+    /// the theme drifted apart, and the element silently gets no style.
+    static let themeVocabulary: Self = "theme.vocabulary"
 
     /// The standards (2026-12-05 first batch): warnings and notices only, so
     /// none of them can stop a public build until it is promoted.
@@ -163,6 +167,8 @@ public extension Site.DiagnosticRule {
         // 2026-12-06: structured data, the main image, the link graph, duplicates
         .schemaRequired, .schemaRecommended, .schemaIneligible, .schemaNotVisible,
         .lcpImage, .lcpPriority, .clickDepth, .nearDuplicate, .similar, .imageDistortion,
+        // 2026-12-18: the theme's vocabulary (text roles, section bands)
+        .themeVocabulary,
     ]
 
     /// Standards that only advise.
@@ -525,9 +531,28 @@ extension Site.Declaring {
             let outline = shown.compactMap { levels[$0.element.tag] }
             if isListed {
                 apply(.headingSkip, href)
-                if let skip = zip(outline, outline.dropFirst()).first(where: { $1 > $0 + 1 }) {
+                if let first = outline.first, first > 1 {
+                    report(.headingSkip, href, "the outline starts at h\(first), not h1")
+                } else if let skip = zip(outline, outline.dropFirst()).first(where: { $1 > $0 + 1 }) {
                     report(.headingSkip, href, "h\(skip.0) is followed by h\(skip.1)")
                 }
+            }
+
+            // the theme's vocabulary: every role and band one the theme styles
+            apply(.themeVocabulary, href)
+            let roles = Set(Theme.Tokens.Role.allCases.map(\.rawValue))
+            let bands = Set(Theme.Tokens.Sections.Band.allCases.map(\.rawValue))
+            var unknown: [String] = []
+            for item in body {
+                if let role = item.element.attrs.value(for: "data-type"), !roles.contains(role) {
+                    unknown.append("data-type=\"\(role)\" on <\(item.element.tag)>")
+                }
+                if let band = item.element.attrs.value(for: "data-band"), !bands.contains(band) {
+                    unknown.append("data-band=\"\(band)\" on <\(item.element.tag)>")
+                }
+            }
+            for entry in Set(unknown).sorted() {
+                report(.themeVocabulary, href, entry)
             }
 
             // content: the main text

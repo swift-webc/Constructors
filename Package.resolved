@@ -25,7 +25,7 @@
       "location" : "https://github.com/swift-dsl/CSS.git",
       "state" : {
         "branch" : "master",
-        "revision" : "8de48900c4b4b3b3edd38483f2883897962762e9"
+        "revision" : "1f7db6f9c41a633ed354d3f9230eab297c9afc56"
       }
     },
     {
@@ -43,7 +43,7 @@
       "location" : "https://github.com/swift-dsl/DSL.git",
       "state" : {
         "branch" : "master",
-        "revision" : "fa0e7c0d4f3967b4837cb0e55ec7d732c723d637"
+        "revision" : "3351052e2820fc24c50f3e3377b6c84556908370"
       }
     },
     {
@@ -97,7 +97,7 @@
       "location" : "https://github.com/swift-dsl/HTML.git",
       "state" : {
         "branch" : "master",
-        "revision" : "acf95225c93a34f12e546c165c5a905314978d45"
+        "revision" : "c3233279ff17027b8623bddbebe5fd97e185c6eb"
       }
     },
     {

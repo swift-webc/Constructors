@@ -39,11 +39,15 @@ private enum FixtureDiagnosed: Site.Declaring {
             let headings: [any HTMLNode] = page.href == "/bare/"
                 ? [HTML.h1 { HTML.text("One") }, HTML.h1 { HTML.text("Two") }]
                 : [HTML.h1 { HTML.text(page.title) }]
+            // the theme's vocabulary: one role the theme doesn't know, one it does
+            let roles: [any HTMLNode] = page.href == "/twin/"
+                ? [HTML.p(["data-type": "chaptr"]) { HTML.text("Typo") }, HTML.band(.quiet) { HTML.heading(.h2, role: .chapter) { HTML.text("Known") } }]
+                : []
             return PageRenderOutput(
                 document: HTMLDocument(
                     attributes: .empty,
                     head: [],
-                    body: headings + links(for: page).map { href in HTML.a(href) { HTML.text(href) } }
+                    body: headings + roles + links(for: page).map { href in HTML.a(href) { HTML.text(href) } }
                 ),
                 head: DocumentHead(description: page.summary)
             )
@@ -73,6 +77,9 @@ extension ConstructorsFlowSuite {
                 try Expect.true(!has(.orphan, "/about.html"), "diagnostics.linked-not-orphan")
                 try Expect.true(has(.redirectedLink, "/"), "diagnostics.redirected-link")
                 try Expect.true(has(.brokenLink, "/"), "diagnostics.broken-link")
+                let vocabulary = findings.filter { $0.rule == .themeVocabulary }
+                try Expect.equal(vocabulary.map(\.page), ["/twin/"], "diagnostics.theme-vocabulary-page")
+                try Expect.true(vocabulary.first?.message.contains("data-type=\"chaptr\" on <p>") == true, "diagnostics.theme-vocabulary-names-it")
                 // test builds aren't indexed: titles are not compared there
                 try Expect.true(!findings.contains { $0.rule == .duplicateTitle }, "diagnostics.no-title-check-unindexed")
                 try Expect.equal(findings, FixtureDiagnosed.diagnose(tree, in: .test), "diagnostics.deterministic")

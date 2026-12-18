@@ -303,7 +303,7 @@ public extension Site.DiagnosticRule {
         case .regressNoindex: return "No listed page turns noindex between builds"
         case .regressWords: return "No page loses a third of its text between builds"
         case .regressSchema: return "No page loses structured data between builds"
-        default: return rawValue
+        default: return conversionExplanation ?? rawValue
         }
     }
 }
@@ -529,6 +529,18 @@ public extension Site.Declaring {
             apply: apply,
             applySite: applySite
         )
+        // the conversion checks (site-conversion.swift)
+        if runStandards {
+            conversion(
+                documents: documents,
+                declared: declared,
+                tree: tree,
+                thresholds: settings.thresholds.conversion,
+                report: report,
+                apply: apply,
+                applySite: applySite
+            )
+        }
 
         // exceptions
         applySite(.staleException)

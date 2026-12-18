@@ -169,16 +169,16 @@ public extension Site.DiagnosticRule {
         .lcpImage, .lcpPriority, .clickDepth, .nearDuplicate, .similar, .imageDistortion,
         // 2026-12-18: the theme's vocabulary (text roles, section bands)
         .themeVocabulary,
-    ]
+    ] + conversion
 
     /// Standards that only advise.
-    static let advisory: Set<Self> = [
+    static let advisory: Set<Self> = Set<Self>([
         .titleFrontLoaded, .twitterCard, .headingSkip, .thin, .introLength, .aiGiveaways,
         .emDash, .labelLists, .anchorGeneric, .weakInlinks, .noOutlinks,
         .schemaOrganization, .schemaBreadcrumb, .assetSize,
         .declared, .termHeading, .termIntro, .schemaExpected,
         .schemaRecommended, .lcpPriority, .similar,
-    ]
+    ]).union(conversionAdvisory)
 }
 
 // MARK: - Thresholds and lists
@@ -213,6 +213,8 @@ public extension Site {
         /// The share of the shorter page found in another that makes it a
         /// near-duplicate (a city page inside a service page).
         public var contained: Double
+        /// The conversion checks' limits and lists (site-conversion.swift).
+        public var conversion: ConversionThresholds
 
         public init(
             titleLength: ClosedRange<Int> = 30...65,
@@ -228,7 +230,8 @@ public extension Site {
             clickDepth: Int = 3,
             nearDuplicate: Double = 0.9,
             similar: Double = 0.7,
-            contained: Double = 0.8
+            contained: Double = 0.8,
+            conversion: ConversionThresholds = .standard
         ) {
             self.titleLength = titleLength
             self.descriptionLength = descriptionLength
@@ -244,6 +247,7 @@ public extension Site {
             self.nearDuplicate = nearDuplicate
             self.similar = similar
             self.contained = contained
+            self.conversion = conversion
         }
 
         public static let standard = Thresholds()

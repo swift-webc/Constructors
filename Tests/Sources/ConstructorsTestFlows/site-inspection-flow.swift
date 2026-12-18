@@ -139,7 +139,9 @@ extension ConstructorsFlowSuite {
                 let ran = Set(evaluation.checks.map(\.rule))
                 try Expect.true(Site.DiagnosticRule.standards.allSatisfy { [.napConsistent, .schemaBreadcrumb, .schemaParse, .openGraphURL, .titleFrontLoaded, .termTitle, .termHeading, .termIntro, .termCannibalization, .schemaExpected,
                     // need JSON-LD, images or long pages, which this fixture hasn't
-                    .schemaRequired, .schemaRecommended, .schemaIneligible, .schemaNotVisible, .lcpImage, .lcpPriority, .imageDistortion, .nearDuplicate, .similar].contains($0) || ran.contains($0) }, "standards.ran")
+                    .schemaRequired, .schemaRecommended, .schemaIneligible, .schemaNotVisible, .lcpImage, .lcpPriority, .imageDistortion, .nearDuplicate, .similar].contains($0)
+                    // the conversion checks run on pages of a converting kind: their own flow
+                    || Site.DiagnosticRule.conversion.contains($0) || ran.contains($0) }, "standards.ran")
                 try Expect.true(evaluation.checks.first { $0.rule == .titleLength }?.pages.contains("/about/") == true, "standards.applied-pages")
                 func has(_ rule: Site.DiagnosticRule) -> Bool { evaluation.findings.contains { $0.rule == rule && $0.page == "/about/" } }
                 try Expect.true(has(.fragment), "standards.fragment")

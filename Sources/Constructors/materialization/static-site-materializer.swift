@@ -42,6 +42,53 @@ public struct StaticSiteMaterializer:
         _ rendered:
             SiteRenderResult<Page>
     ) throws -> StaticSerializedSiteMaterialization<Page> {
+        let integrated =
+            try integrate(
+                rendered
+            )
+
+        var serialized =
+            StaticSiteSerializer(
+                policy:
+                    policy
+                        .serialization
+            )
+            .serialize(
+                integrated
+            )
+
+        serialized.tree =
+            try tree(
+                integrated
+            )
+
+        return
+            serialized
+    }
+
+    /// The rendered site as an `ArtifactTree`, without serializing it: the
+    /// tree makes each artifact's bytes when they are asked for.
+    public func tree<
+        Page:
+            PageGraphNode
+    >(
+        _ rendered:
+            SiteRenderResult<Page>
+    ) throws -> ArtifactTree {
+        try tree(
+            try integrate(
+                rendered
+            )
+        )
+    }
+
+    private func integrate<
+        Page:
+            PageGraphNode
+    >(
+        _ rendered:
+            SiteRenderResult<Page>
+    ) throws -> StaticIntegratedSiteMaterializationPlan<Page> {
         let documents =
             try StaticDocumentMaterializer(
                 policy:
@@ -62,7 +109,7 @@ public struct StaticSiteMaterializer:
                 documents
             )
 
-        let integrated =
+        return
             try StaticDocumentDependencyIntegrator(
                 policy:
                     policy
@@ -71,44 +118,38 @@ public struct StaticSiteMaterializer:
             .integrate(
                 packaged
             )
+    }
 
-        var serialized =
-            StaticSiteSerializer(
-                policy:
+    private func tree<
+        Page:
+            PageGraphNode
+    >(
+        _ integrated:
+            StaticIntegratedSiteMaterializationPlan<Page>
+    ) throws -> ArtifactTree {
+        try integrated
+            .artifactTree(
+                paths:
                     policy
-                        .serialization
+                        .documents
+                        .paths,
+                render:
+                    ArtifactRenderProfile(
+                        html:
+                            policy
+                                .serialization
+                                .html,
+                        stylesheet:
+                            policy
+                                .serialization
+                                .stylesheet
+                    ),
+                stylesheet:
+                    policy
+                        .dependencies
+                        .styles
+                        .bundle
             )
-            .serialize(
-                integrated
-            )
-
-        serialized.tree =
-            try integrated
-                .artifactTree(
-                    paths:
-                        policy
-                            .documents
-                            .paths,
-                    render:
-                        ArtifactRenderProfile(
-                            html:
-                                policy
-                                    .serialization
-                                    .html,
-                            stylesheet:
-                                policy
-                                    .serialization
-                                    .stylesheet
-                        ),
-                    stylesheet:
-                        policy
-                            .dependencies
-                            .styles
-                            .bundle
-                )
-
-        return
-            serialized
     }
 
     /// Prepare and deliver a rendered site through a caller-owned writer.

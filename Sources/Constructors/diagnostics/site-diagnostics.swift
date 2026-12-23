@@ -352,7 +352,8 @@ public extension Site.Declaring {
             let url = path.hasSuffix("/" + index) ? String(path.dropLast(index.count)) : path
             served.insert(url)
             if case .document(let document) = entry.artifact {
-                documents.append((url, document))
+                // the standards read elements; the build rules do without
+                documents.append((url, runStandards ? (try? document.unsealed()) ?? document : document))
             }
         }
         documents.sort { $0.href < $1.href }
@@ -423,11 +424,14 @@ public extension Site.Declaring {
 
         // content and links
         var inbound: [String: Int] = [:]
+        var inspectorPages: [String] = []
         for (href, document) in documents {
-            // the inspector's panel is not the page's content or its links
-            let elements = HTMLWalk.elements(document.body, skipping: Site.Inspection.marker)
+            let body = BodyReading(document.body)
+            if body.hasInspector {
+                inspectorPages.append(href)
+            }
 
-            let headings = elements.filter { $0.tag == .h1 }.count
+            let headings = body.headings
             if declared[href] != nil {
                 apply(.headingOne, href)
                 apply(.unreachableInBuild, href)
@@ -439,15 +443,7 @@ public extension Site.Declaring {
             }
 
             var seenTargets: Set<String> = []
-            for element in elements where element.tag == .a {
-                guard let raw = element.attrs.value(for: "href"),
-                      raw.hasPrefix("/"), !raw.hasPrefix("//")
-                else {
-                    continue
-                }
-                let target = String(raw.prefix { $0 != "#" && $0 != "?" })
-                guard !target.isEmpty else { continue }
-
+            for target in body.links {
                 if served.contains(target) {
                     if target != href, seenTargets.insert(target).inserted {
                         inbound[target, default: 0] += 1
@@ -489,8 +485,7 @@ public extension Site.Declaring {
             for entry in tree.entries where entry.path.rendered(asRootPath: false).hasPrefix(root) {
                 report(.buildLeak, nil, "\(entry.path.rendered(asRootPath: true)) is the inspector's, in a build without .inspection")
             }
-            for (href, document) in documents
-            where HTMLWalk.elements(document.body).contains(where: { $0.attrs.value(for: Site.Inspection.marker) != nil }) {
+            for href in inspectorPages {
                 report(.buildLeak, href, "the page carries the inspector's panel in a build without .inspection")
             }
         }
@@ -646,7 +641,11 @@ enum HTMLWalk {
     static func wrapped(
         _ node: any HTMLNode
     ) -> [any HTMLNode] {
-        Mirror(reflecting: node).children.flatMap { child -> [any HTMLNode] in
+        // a body kept as text: its nodes, made again
+        if let sealed = node as? SealedBody {
+            return (try? sealed.nodes()) ?? []
+        }
+        return Mirror(reflecting: node).children.flatMap { child -> [any HTMLNode] in
             if let nodes = child.value as? [any HTMLNode] { return nodes }
             if let one = child.value as? any HTMLNode { return [one] }
             return []

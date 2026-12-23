@@ -130,25 +130,38 @@ public extension Site.Declaring {
     /// `derived` files (sitemap, robots, `llms.txt`). Pages that are
     /// unlisted, and every page of a build that isn't indexed, carry
     /// `noindex`. A diagnostics error (`diagnostics`) fails the build.
+    ///
+    /// Each page's body is rendered as it is made and its nodes let go
+    /// (`SealedBody`); a check that reads elements calls `body` again for that
+    /// page, so it must give the same page each time.
     static func artifactTree(
         in environment: BuildEnvironment = .public,
         rendering: SiteRenderingPolicy = .init(),
         materialization: StaticSiteMaterializationPolicy = .init(),
         derived: Site.Derivations = .none,
         diagnostics: Site.Diagnostics? = nil,
-        body: (Site.Page, RenderContext<Site.PageNode>) throws -> PageRenderOutput
+        body: @escaping @Sendable (Site.Page, RenderContext<Site.PageNode>) throws -> PageRenderOutput
     ) throws -> ArtifactTree {
         // the canonical base has one source: the declaration
         let organization = profile.map { $0.structuredData(base: canonicalBase).rendered() }
         let navigation = navigationTree(in: environment)
 
         var tree = try StaticSiteMaterializer(policy: materialization.with(canonicalBase: canonicalBase))
-            .prepare(
+            .tree(
                 try render(
                     in: environment,
                     policy: rendering
                 ) { page, context in
-                    let output = try body(page, context)
+                    var output = try body(page, context)
+                    output = PageRenderOutput(
+                        document: output.document.sealed(options: materialization.serialization.html) {
+                            try body(page, context).document.body
+                        },
+                        styles: output.styles,
+                        scripts: output.scripts,
+                        assets: output.assets,
+                        head: output.head
+                    )
                     let addsOrganization = organization != nil && (page.path.isEmpty || output.head.organization)
                     let addsNoindex = isNoindex(page, in: environment) && !output.head.noindex
                     let addsMarkdown = derived.markdown != nil && projectsMarkdown(page)
@@ -179,7 +192,6 @@ public extension Site.Declaring {
                     )
                 }
             )
-            .tree
 
         if let markdown = derived.markdown {
             try addMarkdown(

@@ -228,6 +228,14 @@ final class ContentAddressingPass {
             if let rewritten {
                 rewrittenDocuments[index] = Data(rewritten)
             }
+
+            // a page's final bytes are kept, so its body's text is not
+            if case .document(let document) = entry.artifact {
+                if rewritten == nil {
+                    rewrittenDocuments[index] = bytes
+                }
+                document.sealedBodies.forEach { $0.release() }
+            }
         }
     }
 

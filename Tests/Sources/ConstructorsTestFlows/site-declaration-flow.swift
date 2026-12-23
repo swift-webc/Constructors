@@ -227,6 +227,48 @@ extension ConstructorsFlowSuite {
             }
 
             Step(
+                "a built page keeps its body as text: same bytes, its elements made again on request"
+            ) {
+                var tree = try FixtureFiles.artifactTree(in: .test) { page, _ in
+                    PageRenderOutput(
+                        document: HTMLDocument(
+                            attributes: .empty,
+                            head: [],
+                            body: [
+                                HTML.main { HTML.h1 { HTML.text(page.title) }; HTML.pre { HTML.text("a\n  b") } },
+                                HTML.p { HTML.text("after") },
+                            ]
+                        )
+                    )
+                }
+                func document(_ tree: ArtifactTree) throws -> (ArtifactKey, HTMLDocument) {
+                    guard let entry = tree.entries.first, case .document(let document) = entry.artifact else {
+                        throw SiteDeclarationFlowFailure.missing("index.html")
+                    }
+                    return (entry.key, document)
+                }
+
+                let (key, sealed) = try document(tree)
+                let full = try sealed.unsealed()
+                try Expect.true(!sealed.body.contains { $0 is HTMLElement }, "site.sealed.no-elements")
+                try Expect.equal(full.body.compactMap { ($0 as? HTMLElement)?.tag.name }, ["main", "p"], "site.sealed.elements")
+
+                let expected = full.render(options: tree.render.html)
+                try Expect.equal(String(decoding: try tree.bytes(for: key), as: UTF8.self), expected, "site.sealed.bytes")
+                // another style than the kept text's
+                try Expect.equal(
+                    sealed.render(options: .init(pretty: !tree.render.html.indentation)),
+                    full.render(options: .init(pretty: !tree.render.html.indentation)),
+                    "site.sealed.other-options"
+                )
+
+                try tree.addressAssetsByContent()
+                try Expect.equal(String(decoding: try tree.bytes(for: key), as: UTF8.self), expected, "site.sealed.bytes-after-addressing")
+                // the text is let go by now; the document still renders
+                try Expect.equal(try document(tree).1.render(options: tree.render.html), expected, "site.sealed.released")
+            }
+
+            Step(
                 "sitemap, robots and llms.txt derive from the declaration and the build"
             ) {
                 func build(_ environment: BuildEnvironment) throws -> (ArtifactTree, (String) throws -> String?) {

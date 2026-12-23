@@ -107,7 +107,10 @@ public enum Artifact:
     ) throws -> Data {
         switch self {
         case .document(let document):
-            return Data(document.render(options: profile.html).utf8)
+            // a body whose text was let go is made again here, where failing
+            // to can be thrown
+            let released = document.sealedBodies.contains(where: \.isReleased)
+            return Data((released ? try document.unsealed() : document).render(options: profile.html).utf8)
         case .stylesheet(let stylesheet):
             return Data(stylesheet.render(options: profile.stylesheet).utf8)
         case .script(let source):

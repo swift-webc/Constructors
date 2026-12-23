@@ -13,6 +13,7 @@ public extension Site {
         Sendable
     {
         public var directory: Site.Directory
+        /// Given the document with its elements (`HTMLDocument.unsealed()`).
         public var content: @Sendable (HTMLDocument, Site.Page, ArtifactTree) -> StructuredContent
 
         public init(
@@ -60,7 +61,7 @@ extension Site.Declaring {
         var full: [String] = []
         for page in visible where projectsMarkdown(page) {
             guard let document = documents[page.href] else { continue }
-            let content = projection.content(document, page, tree)
+            let content = projection.content(try document.unsealed(), page, tree)
             try tree.add(
                 .text(local.markdown(content) + "\n"),
                 as: .text(StandardPath(rawPath: String(page.markdownHref.dropFirst())))

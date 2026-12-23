@@ -160,7 +160,7 @@ public extension Site.Declaring {
                         url: derivations.markdown == nil ? url : { root + $0.markdownHref },
                         layout: llms,
                         preamble: (llms.scope == .sections && derivations.markdown != nil
-                            ? Site.DerivedText.markdownAddresses(named, root: root)
+                            ? Site.DerivedText.markdownAddresses(listed, root: root)
                             : "")
                             + (profile?.llmsSections(url: url) ?? "")
                     )
@@ -205,20 +205,28 @@ public extension Site {
             return out
         }
 
-        /// How a page's address becomes its Markdown's, by the forms
-        /// `pages` have, with one of each as the example; empty without
-        /// pages.
+        /// How a page's address becomes its Markdown's, read from `pages`,
+        /// the ones that have it: the endings are what `markdownHref` adds
+        /// to `href`, the count and the examples are theirs. Nothing here
+        /// is stated apart from them. Empty without pages.
         static func markdownAddresses(
             _ pages: [Site.Page],
             root: String
         ) -> String {
-            let forms: [String] = [
-                pages.first { !$0.isFile }.map { "add `index.html.md` to an address that ends in `/` (`\(root + $0.href)` → `\(root + $0.markdownHref)`)" },
-                pages.first(where: \.isFile).map { "add `.md` to one that ends in a file name (`\(root + $0.href)` → `\(root + $0.markdownHref)`)" },
-            ].compactMap { $0 }
+            var forms: [(added: String, page: Site.Page)] = []
+            for page in pages where !page.path.isEmpty && page.markdownHref.hasPrefix(page.href) {
+                let added = String(page.markdownHref.dropFirst(page.href.count))
+                if !forms.contains(where: { $0.added == added && $0.page.isFile == page.isFile }) {
+                    forms.append((added, page))
+                }
+            }
             guard !forms.isEmpty else { return "" }
-            return "\nOnly the sections are listed here; each links to the pages under it. Nearly every page is also Markdown: "
-                + forms.joined(separator: ", and ") + ". A page that has it names it in its head (`rel=\"alternate\"`, `text/markdown`).\n"
+            let rules = forms.map { form in
+                "add `\(form.added)` to an address that ends in \(form.page.isFile ? "a file name" : "`/`")"
+                    + " (`\(root + form.page.href)` → `\(root + form.page.markdownHref)`)"
+            }
+            return "\nOnly the sections are listed here. \(pages.count) pages are also Markdown: "
+                + rules.joined(separator: "; ") + ".\n"
         }
 
         /// The llmstxt.org layout: `# name`, `> description`, the `preamble`

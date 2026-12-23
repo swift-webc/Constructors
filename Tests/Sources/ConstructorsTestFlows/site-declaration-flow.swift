@@ -417,7 +417,7 @@ extension ConstructorsFlowSuite {
 
                     > A site with derived files
 
-                    Only the sections are listed here; each links to the pages under it. Nearly every page is also Markdown: add `index.html.md` to an address that ends in `/` (`https://derived.example/offer/` → `https://derived.example/offer/index.html.md`), and add `.md` to one that ends in a file name (`https://derived.example/about.html` → `https://derived.example/about.html.md`). A page that has it names it in its head (`rel="alternate"`, `text/markdown`).
+                    Only the sections are listed here. \(paths.filter { $0.hasSuffix(".md") }.count) pages are also Markdown: add `.md` to an address that ends in a file name (`https://derived.example/about.html` → `https://derived.example/about.html.md`); add `index.html.md` to an address that ends in `/` (`https://derived.example/offer/` → `https://derived.example/offer/index.html.md`).
 
                     ## Pages
 

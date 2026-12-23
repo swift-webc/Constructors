@@ -218,7 +218,7 @@ public extension Site.Declaring {
                 byPath[Array(page.path.prefix(length))]?.audience == .internal
             }
             if internalAncestor { return .internal }
-            if page.listing == .unlisted { return .unlisted }
+            if !isListed(page) { return .unlisted }
             if let reason = navigation.exclusions[page] { return .excluded(reason: reason) }
             let trail = navigation.trail(to: page)
             if !trail.isEmpty { return .menu(trail: trail.map(\.label)) }
@@ -236,7 +236,7 @@ public extension Site.Declaring {
                     summary: page.summary,
                     path: page.path,
                     audience: page.audience,
-                    listing: page.listing,
+                    listing: isListed(page) ? .listed : .unlisted,
                     inBuild: visible.contains(page.href),
                     noindex: isNoindex(page, in: environment),
                     markdown: markdown.contains(page.markdownHref),

@@ -12,7 +12,7 @@ public extension Site.Declaring {
         for page: Site.Page,
         navigation: Site.NavigationTree
     ) -> Graph? {
-        guard page.listing == .listed else { return nil }
+        guard isListed(page) else { return nil }
         let root = canonicalBase.absoluteString.hasSuffix("/") ? String(canonicalBase.absoluteString.dropLast()) : canonicalBase.absoluteString
         var nodes: [any SchemaNode] = []
 

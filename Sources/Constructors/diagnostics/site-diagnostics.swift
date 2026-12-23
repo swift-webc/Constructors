@@ -386,7 +386,7 @@ public extension Site.Declaring {
 
         let indexable = documents.filter { entry in
             guard let page = declared[entry.href] else { return false }
-            return environment.has(.indexed) && page.listing == .listed
+            return environment.has(.indexed) && isListed(page)
         }
 
         // titles and descriptions
@@ -414,7 +414,7 @@ public extension Site.Declaring {
         }
 
         // declaration
-        for page in visible where page.listing == .listed {
+        for page in visible where isListed(page) {
             apply(.missingSummary, page.href)
             if (page.summary ?? "").isEmpty {
                 report(.missingSummary, page.href, "listed page without a summary")
@@ -460,7 +460,7 @@ public extension Site.Declaring {
             }
         }
 
-        for page in visible where page.listing == .listed && !page.path.isEmpty {
+        for page in visible where isListed(page) && !page.path.isEmpty {
             apply(.orphan, page.href)
             if inbound[page.href, default: 0] == 0 {
                 report(.orphan, page.href, "no other page in this build links here")

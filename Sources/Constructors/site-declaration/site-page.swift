@@ -217,10 +217,27 @@ public extension Site {
         /// Where the site's navigation differs from the projection of its
         /// pages (`Site.Navigation`). Defaults to the plain projection.
         static var navigation: Site.Navigation { get }
+        /// Whether indexes list the site at all. `.unlisted` makes every page
+        /// unlisted, whatever the page says: a site behind sign-in, or one
+        /// that is not public yet. Defaults to `.listed`.
+        static var listing: Site.Listing { get }
     }
 }
 
 public extension Site.Declaring {
+    static var listing: Site.Listing {
+        .listed
+    }
+
+    /// Whether indexes list `page`: both the site and the page are listed.
+    /// The one rule for the sitemap, `llms.txt`, the Markdown, `noindex`,
+    /// the menu and the diagnostics.
+    static func isListed(
+        _ page: Site.Page
+    ) -> Bool {
+        listing == .listed && page.listing == .listed
+    }
+
     static var canonicalBase: URL {
         var components = URLComponents()
         components.scheme = "https"

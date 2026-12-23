@@ -86,7 +86,7 @@ public extension Site.Declaring {
         _ page: Site.Page,
         in environment: BuildEnvironment
     ) -> Bool {
-        page.listing == .unlisted || !environment.has(.indexed)
+        !isListed(page) || !environment.has(.indexed)
     }
 
     /// The derived files for `environment`'s build, at their paths.
@@ -96,7 +96,7 @@ public extension Site.Declaring {
         head: Site.Head?
     ) -> [(StandardPath, String)] {
         let visible = pages(in: environment)
-        let listed = visible.filter { $0.listing == .listed }
+        let listed = visible.filter(isListed)
         let base = canonicalBase.absoluteString
         let root = base.hasSuffix("/") ? String(base.dropLast()) : base
 

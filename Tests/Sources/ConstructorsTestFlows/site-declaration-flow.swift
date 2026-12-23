@@ -69,6 +69,19 @@ private enum FixtureDerived: Site.Declaring {
     }
 }
 
+/// A site unlisted as a whole: its pages say nothing about it.
+private enum FixtureClosed: Site.Declaring {
+    static let host = "closed.example"
+    static let listing: Site.Listing = .unlisted
+
+    static let home = Site.Page(FixtureClosed.self, path: [], title: "Closed", summary: "Signed in only")
+    static let account = Site.Page(FixtureClosed.self, path: ["account"], title: "Account", summary: "Yours", kind: .hub)
+
+    static var pages: [Site.Page] {
+        [home, account]
+    }
+}
+
 private enum FixtureFiles: Site.Declaring {
     static let host = "files.example"
 
@@ -385,6 +398,40 @@ extension ConstructorsFlowSuite {
                     FixtureDerived.diagnose(tree, in: .public).filter { $0.rule == .emptyMarkdown }.map(\.page),
                     ["/offer/consult/"],
                     "markdown.empty-diagnostic"
+                )
+            }
+
+            Step(
+                "a site unlisted as a whole: every page noindex, nothing in the sitemap, llms.txt, the Markdown or the menu"
+            ) {
+                let projection = Site.MarkdownProjection(directory: Site.Directory([FixtureClosed.self])) { _, page, _ in
+                    .paragraph([.text(page.title)])
+                }
+                let tree = try FixtureClosed.artifactTree(
+                    in: .public,
+                    materialization: .init(paths: .standard, head: Site.Head(siteName: "Closed", language: "en")),
+                    derived: .standard(markdown: projection)
+                ) { page, _ in
+                    PageRenderOutput(document: HTMLDocument(attributes: .empty, head: [], body: [HTML.text(page.title)]))
+                }
+                func text(_ path: String) throws -> String {
+                    let entry = try Expect.notNil(tree.entries.first { $0.path.rendered(asRootPath: false) == path }, "closed.\(path)")
+                    return String(decoding: try tree.bytes(for: entry.key), as: UTF8.self)
+                }
+
+                let paths = tree.entries.map { $0.path.rendered(asRootPath: false) }
+                try Expect.equal(paths.filter { $0.hasSuffix(".md") || $0 == "llms-full.txt" }, [], "closed.no-markdown")
+                try Expect.true(!(try text("sitemap.xml")).contains("<loc>"), "closed.sitemap-empty")
+                try Expect.true(!(try text("llms.txt")).contains("closed.example"), "closed.llms-no-pages")
+                for path in ["index.html", "account/index.html"] {
+                    let html = try text(path)
+                    try Expect.true(html.contains("noindex"), "closed.noindex.\(path)")
+                    try Expect.true(!html.contains("text/markdown"), "closed.no-link.\(path)")
+                }
+                try Expect.equal(
+                    FixtureClosed.navigationTree(in: .public).trail(to: FixtureClosed.account),
+                    [],
+                    "closed.not-in-menu"
                 )
             }
 

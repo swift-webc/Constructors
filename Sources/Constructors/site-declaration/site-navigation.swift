@@ -285,7 +285,8 @@ public extension Site.Declaring {
         NavigationResolution(
             host: host,
             pages: pages,
-            visible: Set(pages(in: environment).map(\.path))
+            visible: Set(pages(in: environment).map(\.path)),
+            listed: Set(pages.filter(isListed).map(\.path))
         )
         .resolve(declared ?? navigation)
     }
@@ -301,6 +302,7 @@ private struct NavigationResolution {
     let host: String
     let pages: [Site.Page]
     let visible: Set<[String]>
+    let listed: Set<[String]>
 
     func resolve(
         _ navigation: Site.Navigation
@@ -314,7 +316,7 @@ private struct NavigationResolution {
             guard page.host == host, byPath[page.path] == page else {
                 return "\(page.href) is not a page of \(host)"
             }
-            if page.listing == .unlisted {
+            if !listed.contains(page.path) {
                 return "\(page.href) is unlisted"
             }
             for length in 0...page.path.count {

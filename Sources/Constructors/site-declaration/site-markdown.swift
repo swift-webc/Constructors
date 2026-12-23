@@ -27,15 +27,7 @@ public extension Site {
 }
 
 extension Site.Declaring {
-    /// Whether `page` gets a Markdown alternate: the pages llms.txt and the
-    /// sitemap list.
-    static func projectsMarkdown(
-        _ page: Site.Page
-    ) -> Bool {
-        page.listing == .listed
-    }
-
-    /// `{page}.md` for every projected page of the build, and
+    /// `{page}.md` for every listed page of the build, and
     /// `llms-full.txt` (title, description, then every page with its
     /// absolute URL, links absolute) when the site derives `llms.txt`.
     static func addMarkdown(
@@ -59,7 +51,7 @@ extension Site.Declaring {
 
         let visible = pages(in: environment)
         var full: [String] = []
-        for page in visible where projectsMarkdown(page) {
+        for page in visible where isListed(page) {
             guard let document = documents[page.href] else { continue }
             let content = projection.content(try document.unsealed(), page, tree)
             try tree.add(

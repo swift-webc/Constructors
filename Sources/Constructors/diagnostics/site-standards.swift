@@ -297,7 +297,7 @@ extension Site.Declaring {
         apply: (Site.DiagnosticRule, String) -> Void,
         applySite: (Site.DiagnosticRule) -> Void
     ) -> [String: Site.PageMetrics] {
-        let listed = Set(visible.filter { $0.listing == .listed }.map(\.href))
+        let listed = Set(visible.filter(isListed).map(\.href))
         let base = canonicalBase.absoluteString.hasSuffix("/") ? String(canonicalBase.absoluteString.dropLast()) : canonicalBase.absoluteString
         let brand = profile?.identity.name.value
         let telephone = profile?.identity.telephone?.value
@@ -900,7 +900,7 @@ extension Site.Declaring {
         if environment.has(.indexed) {
             if case .text(let sitemap)? = tree.entry(.text(StandardPath(rawPath: "sitemap.xml")))?.artifact {
                 let locations = Set(matches(sitemap, #"<loc>([^<]+)</loc>"#))
-                let expected = Set(visible.filter { $0.listing == .listed }.map { base + $0.href })
+                let expected = Set(visible.filter(isListed).map { base + $0.href })
                 for missing in expected.subtracting(locations).sorted() {
                     report(.sitemapConsistency, nil, "\(missing) is listed but not in the sitemap")
                 }

@@ -352,8 +352,7 @@ public extension Site.Declaring {
             let url = path.hasSuffix("/" + index) ? String(path.dropLast(index.count)) : path
             served.insert(url)
             if case .document(let document) = entry.artifact {
-                // the standards read elements; the build rules do without
-                documents.append((url, runStandards ? (try? document.unsealed()) ?? document : document))
+                documents.append((url, document))
             }
         }
         documents.sort { $0.href < $1.href }

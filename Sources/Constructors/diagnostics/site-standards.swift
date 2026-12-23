@@ -349,8 +349,11 @@ extension Site.Declaring {
 
         var metrics: [String: Site.PageMetrics] = [:]
 
-        for (href, document) in documents {
+        for (href, sealed) in documents {
             guard let page = declared[href] else { continue }
+            // one page's elements at a time: all of them at once is most of
+            // a large site's build memory
+            let document = (try? sealed.unsealed()) ?? sealed
             let isListed = listed.contains(href)
             let head = HTMLWalk.elements(document.head)
             let body = locate(document.body)

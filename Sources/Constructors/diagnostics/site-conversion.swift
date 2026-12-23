@@ -235,16 +235,17 @@ extension Site.Declaring {
 
         // pages that hold a form: a link there is a way to act
         var formPages: Set<String> = []
-        for (href, document) in documents where locate(document.body).contains(where: { !$0.hidden && $0.element.tag == .form }) {
-            formPages.insert(href)
-        }
 
         // the site's CSS, for rails and animation
         var sheets: Set<String> = []
         for entry in tree.entries where entry.path.rendered(asRootPath: true).hasSuffix(".css") {
             if let bytes = try? tree.uncachedBytes(entry) { sheets.insert(String(decoding: bytes, as: UTF8.self)) }
         }
-        for (_, document) in documents {
+        for (href, sealed) in documents {
+            let document = (try? sealed.unsealed()) ?? sealed
+            if locate(document.body).contains(where: { !$0.hidden && $0.element.tag == .form }) {
+                formPages.insert(href)
+            }
             for element in HTMLWalk.elements(document.head) + HTMLWalk.elements(document.body) where element.tag == .style {
                 sheets.insert(HTMLWalk.text(element.children) + raw(element.children).joined())
             }
@@ -253,8 +254,9 @@ extension Site.Declaring {
         let sideways = sidewaysClasses(css)
         let ownHost = canonicalBase.host ?? host
 
-        for (href, document) in documents {
+        for (href, sealed) in documents {
             guard let page = declared[href], let kind = page.kind, kind.converts else { continue }
+            let document = (try? sealed.unsealed()) ?? sealed
             let body = locate(document.body)
             let shown = body.filter { !$0.hidden }
             let main = shown.filter(\.inMain)

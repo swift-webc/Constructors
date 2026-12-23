@@ -21,7 +21,7 @@ public extension Site {
         public var facts: Bool
         /// The Markdown projection (D8): `{page}.md` beside every listed
         /// page, linked from its head and from `llms.txt`, and
-        /// `llms-full.txt` beside `llms.txt`.
+        /// `llms-full.txt` beside `llms.txt` (unless `LLMs.full` is off).
         public var markdown: MarkdownProjection?
 
         /// How `llms.txt` is laid out.
@@ -31,11 +31,17 @@ public extension Site {
         {
             /// The heading for top-level pages outside any section.
             public var pagesTitle: String
+            /// Whether `llms-full.txt` (every page's Markdown in one file)
+            /// goes beside it, on a site that projects Markdown. Off for a
+            /// site too large to read in one go; its pages keep their own.
+            public var full: Bool
 
             public init(
-                pagesTitle: String = "Pages"
+                pagesTitle: String = "Pages",
+                full: Bool = true
             ) {
                 self.pagesTitle = pagesTitle
+                self.full = full
             }
         }
 

@@ -29,12 +29,12 @@ public extension Site {
 extension Site.Declaring {
     /// `{page}.md` for every listed page of the build, and
     /// `llms-full.txt` (title, description, then every page with its
-    /// absolute URL, links absolute) when the site derives `llms.txt`.
+    /// absolute URL, links absolute) when `writesFull`.
     static func addMarkdown(
         _ projection: Site.MarkdownProjection,
         to tree: inout ArtifactTree,
         in environment: BuildEnvironment,
-        llms: Bool,
+        full writesFull: Bool,
         head: Site.Head?
     ) throws {
         var documents: [String: HTMLDocument] = [:]
@@ -58,10 +58,11 @@ extension Site.Declaring {
                 .text(local.markdown(content) + "\n"),
                 as: .text(StandardPath(rawPath: String(page.markdownHref.dropFirst())))
             )
+            guard writesFull else { continue }
             full.append("Source: " + root + page.href + "\n\n" + absolute.markdown(content))
         }
 
-        guard llms, !full.isEmpty else { return }
+        guard !full.isEmpty else { return }
         let home = visible.first { $0.path.isEmpty }
         var text = "# \(head?.siteName ?? host)\n"
         if let description = head?.description ?? home?.summary, !description.isEmpty {

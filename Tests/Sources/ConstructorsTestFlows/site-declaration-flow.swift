@@ -399,6 +399,16 @@ extension ConstructorsFlowSuite {
                     ["/offer/consult/"],
                     "markdown.empty-diagnostic"
                 )
+
+                let split = try FixtureDerived.artifactTree(
+                    in: .public,
+                    materialization: .init(paths: .standard, head: Site.Head(siteName: "Derived", language: "en")),
+                    derived: .standard(llms: .init(full: false), markdown: projection)
+                ) { page, _ in
+                    PageRenderOutput(document: HTMLDocument(attributes: .empty, head: [], body: [HTML.text(page.title)]))
+                }
+                let paths = split.entries.map { $0.path.rendered(asRootPath: false) }
+                try Expect.true(paths.contains("about.html.md") && !paths.contains("llms-full.txt"), "markdown.llms-full.off")
             }
 
             Step(

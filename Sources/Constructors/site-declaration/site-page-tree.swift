@@ -198,7 +198,7 @@ public extension Site.Declaring {
                 markdown,
                 to: &tree,
                 in: environment,
-                llms: derived.llms != nil,
+                full: derived.llms?.full == true,
                 head: materialization.integration.head
             )
         }

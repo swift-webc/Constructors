@@ -181,6 +181,17 @@ public struct ArtifactTree:
         return try entry.artifact.bytes(render)
     }
 
+    /// An entry's bytes for one use: the kept ones when `bytes(for:)` already
+    /// made them, otherwise made now and not kept.
+    func transientBytes(
+        _ entry: Entry
+    ) throws -> Data {
+        if entry.rewritten == nil, let kept = cache.existing(entry.key) {
+            return kept
+        }
+        return try uncachedBytes(entry)
+    }
+
     /// The planned files as a `PathTree`, for rendering a plan or
     /// `PathTree.difference` against an existing export.
     public var pathTree: PathTree {
@@ -243,6 +254,14 @@ final class ArtifactBytesCache:
 {
     private let lock = NSLock()
     private var values: [ArtifactKey: Data] = [:]
+
+    func existing(
+        _ key: ArtifactKey
+    ) -> Data? {
+        lock.lock()
+        defer { lock.unlock() }
+        return values[key]
+    }
 
     func value(
         for key: ArtifactKey,

@@ -214,7 +214,9 @@ final class ContentAddressingPass {
         for index in documents {
             let entry = tree.entries[index]
             let base = Self.directory(of: entry.path.rendered(asRootPath: false))
-            let bytes = try tree.bytes(for: entry.key)
+            // not kept: the rewritten bytes replace these, and keeping both
+            // holds every page of the site twice until the pass ends
+            let bytes = try tree.transientBytes(entry)
 
             let rewritten = try AssetReferenceRewriting.html(
                 [UInt8](bytes),

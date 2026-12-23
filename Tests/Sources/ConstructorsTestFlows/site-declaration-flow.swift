@@ -403,12 +403,30 @@ extension ConstructorsFlowSuite {
                 let split = try FixtureDerived.artifactTree(
                     in: .public,
                     materialization: .init(paths: .standard, head: Site.Head(siteName: "Derived", language: "en")),
-                    derived: .standard(llms: .init(full: false), markdown: projection)
+                    derived: .standard(llms: .init(full: false, scope: .sections), markdown: projection)
                 ) { page, _ in
                     PageRenderOutput(document: HTMLDocument(attributes: .empty, head: [], body: [HTML.text(page.title)]))
                 }
                 let paths = split.entries.map { $0.path.rendered(asRootPath: false) }
                 try Expect.true(paths.contains("about.html.md") && !paths.contains("llms-full.txt"), "markdown.llms-full.off")
+                let index = try Expect.notNil(split.entries.first { $0.path.rendered(asRootPath: false) == "llms.txt" }, "markdown.llms-sections")
+                try Expect.equal(
+                    String(decoding: try split.bytes(for: index.key), as: UTF8.self),
+                    """
+                    # Derived
+
+                    > A site with derived files
+
+                    Only the sections are listed here; each links to the pages under it. Nearly every page is also Markdown: add `index.html.md` to an address that ends in `/` (`https://derived.example/offer/` → `https://derived.example/offer/index.html.md`), and add `.md` to one that ends in a file name (`https://derived.example/about.html` → `https://derived.example/about.html.md`). A page that has it names it in its head (`rel="alternate"`, `text/markdown`).
+
+                    ## Pages
+
+                    - [About](https://derived.example/about.html.md): Who we are
+                    - [Offer](https://derived.example/offer/index.html.md): What we offer
+
+                    """,
+                    "markdown.llms-sections.text"
+                )
             }
 
             Step(

@@ -35,13 +35,29 @@ public extension Site {
             /// goes beside it, on a site that projects Markdown. Off for a
             /// site too large to read in one go; its pages keep their own.
             public var full: Bool
+            public var scope: Scope
+
+            /// Which listed pages the lists name.
+            public enum Scope:
+                Sendable,
+                Hashable
+            {
+                case all
+                /// Only the top-level pages, for a site of more pages than
+                /// an index can hold. With Markdown, a line says how a
+                /// page's address becomes its Markdown's, so a reader can
+                /// go on from the links in a section.
+                case sections
+            }
 
             public init(
                 pagesTitle: String = "Pages",
-                full: Bool = true
+                full: Bool = true,
+                scope: Scope = .all
             ) {
                 self.pagesTitle = pagesTitle
                 self.full = full
+                self.scope = scope
             }
         }
 
@@ -132,17 +148,21 @@ public extension Site.Declaring {
 
         if let llms = derivations.llms {
             let home = visible.first { $0.path.isEmpty }
+            let named = listed.filter { llms.scope == .all ? !$0.path.isEmpty : $0.path.count == 1 }
             files.append(
                 (
                     StandardPath(rawPath: "llms.txt"),
                     Site.DerivedText.llms(
                         name: head?.siteName ?? host,
                         description: head?.description ?? home?.summary,
-                        pages: listed.filter { !$0.path.isEmpty },
+                        pages: named,
                         // the pages' Markdown when the site projects it
                         url: derivations.markdown == nil ? url : { root + $0.markdownHref },
                         layout: llms,
-                        preamble: profile?.llmsSections(url: url) ?? ""
+                        preamble: (llms.scope == .sections && derivations.markdown != nil
+                            ? Site.DerivedText.markdownAddresses(named, root: root)
+                            : "")
+                            + (profile?.llmsSections(url: url) ?? "")
                     )
                 )
             )
@@ -183,6 +203,22 @@ public extension Site {
                 out += "\nSitemap: \(sitemap)\n"
             }
             return out
+        }
+
+        /// How a page's address becomes its Markdown's, by the forms
+        /// `pages` have, with one of each as the example; empty without
+        /// pages.
+        static func markdownAddresses(
+            _ pages: [Site.Page],
+            root: String
+        ) -> String {
+            let forms: [String] = [
+                pages.first { !$0.isFile }.map { "add `index.html.md` to an address that ends in `/` (`\(root + $0.href)` → `\(root + $0.markdownHref)`)" },
+                pages.first(where: \.isFile).map { "add `.md` to one that ends in a file name (`\(root + $0.href)` → `\(root + $0.markdownHref)`)" },
+            ].compactMap { $0 }
+            guard !forms.isEmpty else { return "" }
+            return "\nOnly the sections are listed here; each links to the pages under it. Nearly every page is also Markdown: "
+                + forms.joined(separator: ", and ") + ". A page that has it names it in its head (`rel=\"alternate\"`, `text/markdown`).\n"
         }
 
         /// The llmstxt.org layout: `# name`, `> description`, the `preamble`

@@ -169,7 +169,7 @@ public extension Site.DiagnosticRule {
         .lcpImage, .lcpPriority, .clickDepth, .nearDuplicate, .similar, .imageDistortion,
         // 2026-12-18: the theme's vocabulary (text roles, section bands)
         .themeVocabulary,
-    ] + conversion
+    ] + searchContent + conversion
 
     /// Standards that only advise.
     static let advisory: Set<Self> = Set<Self>([
@@ -178,7 +178,7 @@ public extension Site.DiagnosticRule {
         .schemaOrganization, .schemaBreadcrumb, .assetSize,
         .declared, .termHeading, .termIntro, .schemaExpected,
         .schemaRecommended, .lcpPriority, .similar,
-    ]).union(conversionAdvisory)
+    ]).union(searchContentAdvisory).union(conversionAdvisory)
 }
 
 // MARK: - Thresholds and lists
@@ -204,6 +204,8 @@ public extension Site {
         public var genericAnchors: Set<String>
         /// Signs of machine-written text.
         public var giveaways: [String]
+        /// Leftovers of a chatbot or a template (site-search-content.swift).
+        public var residue: [String]
         /// Links from the home page a listed page may sit behind.
         public var clickDepth: Int
         /// Shared 5-word runs (Jaccard) from which pages are near-duplicates,
@@ -227,6 +229,7 @@ public extension Site {
             scriptBytes: Int = 300_000,
             genericAnchors: Set<String> = Thresholds.defaultAnchors,
             giveaways: [String] = Thresholds.defaultGiveaways,
+            residue: [String] = Thresholds.defaultResidue,
             clickDepth: Int = 3,
             nearDuplicate: Double = 0.9,
             similar: Double = 0.7,
@@ -243,6 +246,7 @@ public extension Site {
             self.scriptBytes = scriptBytes
             self.genericAnchors = genericAnchors
             self.giveaways = giveaways
+            self.residue = residue
             self.clickDepth = clickDepth
             self.nearDuplicate = nearDuplicate
             self.similar = similar
@@ -339,6 +343,8 @@ extension Site.Declaring {
             idsByURL[href] = Set(matches(html, #"\s(?:id|name)="([^"]+)""#))
             styles += matches(html, #"<style[^>]*>([\s\S]*?)</style>"#)
         }
+
+        let residue = ResidueSearch(thresholds.residue)
 
         // links between pages, for click depth
         var links: [String: Set<String>] = [:]
@@ -501,6 +507,23 @@ extension Site.Declaring {
                     report(.schemaBreadcrumb, href, "nested in the menu but no BreadcrumbList")
                 }
             }
+
+            // generated content, authorship, dates, previews
+            // (site-search-content.swift)
+            searchContent(
+                href: href,
+                isListed: isListed,
+                content: document.body,
+                head: head,
+                body: body,
+                nodes: nodes,
+                base: base,
+                residue: residue,
+                isServed: { served.contains($0) || entryByURL[$0] != nil },
+                environment: environment,
+                report: report,
+                apply: apply
+            )
 
             // the main image: the first image in the main content before its
             // first h2 is the likely largest paint; it loads eagerly and first

@@ -303,7 +303,7 @@ public extension Site.DiagnosticRule {
         case .regressNoindex: return "No listed page turns noindex between builds"
         case .regressWords: return "No page loses a third of its text between builds"
         case .regressSchema: return "No page loses structured data between builds"
-        default: return conversionExplanation ?? rawValue
+        default: return searchContentExplanation ?? conversionExplanation ?? rawValue
         }
     }
 }

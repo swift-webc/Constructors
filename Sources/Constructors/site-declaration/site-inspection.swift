@@ -236,7 +236,7 @@ public extension Site.Declaring {
                     summary: page.summary,
                     path: page.path,
                     audience: page.audience,
-                    listing: isListed(page) ? .listed : .unlisted,
+                    listing: effectiveListing(of: page),
                     inBuild: visible.contains(page.href),
                     noindex: isNoindex(page, in: environment),
                     markdown: markdown.contains(page.markdownHref),

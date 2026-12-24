@@ -164,7 +164,7 @@ public extension Site.Declaring {
                     )
                     let addsOrganization = organization != nil && (page.path.isEmpty || output.head.organization)
                     let addsNoindex = isNoindex(page, in: environment) && !output.head.noindex
-                    let addsMarkdown = derived.markdown != nil && isListed(page)
+                    let addsMarkdown = derived.markdown != nil && hasMarkdown(page)
                     // breadcrumbs, lists and services from the declaration
                     let pageGraph = structuredData(for: page, navigation: navigation)?.rendered()
                     guard addsOrganization || addsNoindex || addsMarkdown || pageGraph != nil else {

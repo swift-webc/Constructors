@@ -27,8 +27,8 @@ public extension Site {
 }
 
 extension Site.Declaring {
-    /// `{page}.md` for every listed page of the build, and
-    /// `llms-full.txt` (title, description, then every page with its
+    /// `{page}.md` for every page of the build but the unlisted, and
+    /// `llms-full.txt` (title, description, then every listed page with its
     /// absolute URL, links absolute) when `writesFull`.
     static func addMarkdown(
         _ projection: Site.MarkdownProjection,
@@ -51,14 +51,14 @@ extension Site.Declaring {
 
         let visible = pages(in: environment)
         var full: [String] = []
-        for page in visible where isListed(page) {
+        for page in visible where hasMarkdown(page) {
             guard let document = documents[page.href] else { continue }
             let content = projection.content(try document.unsealed(), page, tree)
             try tree.add(
                 .text(local.markdown(content) + "\n"),
                 as: .text(StandardPath(rawPath: String(page.markdownHref.dropFirst())))
             )
-            guard writesFull else { continue }
+            guard writesFull, isListed(page) else { continue }
             full.append("Source: " + root + page.href + "\n\n" + absolute.markdown(content))
         }
 

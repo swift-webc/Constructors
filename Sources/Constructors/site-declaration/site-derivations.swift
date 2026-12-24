@@ -160,7 +160,7 @@ public extension Site.Declaring {
                         url: derivations.markdown == nil ? url : { root + $0.markdownHref },
                         layout: llms,
                         preamble: (llms.scope == .sections && derivations.markdown != nil
-                            ? Site.DerivedText.markdownAddresses(listed, root: root)
+                            ? Site.DerivedText.markdownAddresses(visible.filter(hasMarkdown), root: root)
                             : "")
                             + (profile?.llmsSections(url: url) ?? "")
                     )

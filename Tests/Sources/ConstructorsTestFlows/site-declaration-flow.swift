@@ -82,6 +82,19 @@ private enum FixtureClosed: Site.Declaring {
     }
 }
 
+/// A site with public pages too small to be found on their own.
+private enum FixtureLinked: Site.Declaring {
+    static let host = "linked.example"
+
+    static let home = Site.Page(FixtureLinked.self, path: [], title: "Linked", summary: "Chapters and their notes")
+    static let note = Site.Page(FixtureLinked.self, path: ["note"], title: "Note", listing: .linked)
+    static let hidden = Site.Page(FixtureLinked.self, path: ["hidden"], title: "Hidden", listing: .unlisted)
+
+    static var pages: [Site.Page] {
+        [home, note, hidden]
+    }
+}
+
 private enum FixtureFiles: Site.Declaring {
     static let host = "files.example"
 
@@ -461,6 +474,39 @@ extension ConstructorsFlowSuite {
                     [],
                     "closed.not-in-menu"
                 )
+            }
+
+            Step(
+                "a linked page: noindex and out of the sitemap and llms.txt, its Markdown kept"
+            ) {
+                let projection = Site.MarkdownProjection(directory: Site.Directory([FixtureLinked.self])) { _, page, _ in
+                    .paragraph([.text(page.title)])
+                }
+                let tree = try FixtureLinked.artifactTree(
+                    in: .public,
+                    materialization: .init(paths: .standard, head: Site.Head(siteName: "Linked", language: "en")),
+                    derived: .standard(markdown: projection)
+                ) { page, _ in
+                    PageRenderOutput(document: HTMLDocument(attributes: .empty, head: [], body: [HTML.text(page.title)]))
+                }
+                func text(_ path: String) throws -> String {
+                    let entry = try Expect.notNil(tree.entries.first { $0.path.rendered(asRootPath: false) == path }, "linked.\(path)")
+                    return String(decoding: try tree.bytes(for: entry.key), as: UTF8.self)
+                }
+
+                try Expect.equal(
+                    tree.entries.map { $0.path.rendered(asRootPath: false) }.filter { $0.hasSuffix(".md") },
+                    ["index.html.md", "note/index.html.md"],
+                    "linked.markdown"
+                )
+                let note = try text("note/index.html")
+                try Expect.true(note.contains("noindex"), "linked.noindex")
+                try Expect.true(note.contains(#"type="text/markdown" href="/note/index.html.md""#), "linked.head-link")
+                for file in ["sitemap.xml", "llms.txt", "llms-full.txt"] {
+                    try Expect.true(!(try text(file)).contains("/note/"), "linked.not-in.\(file)")
+                }
+                try Expect.equal(FixtureLinked.pages.map(FixtureLinked.effectiveListing), [.listed, .linked, .unlisted], "linked.effective")
+                try Expect.equal(FixtureClosed.effectiveListing(of: FixtureLinked.note), .unlisted, "linked.site-wins")
             }
 
             Step(

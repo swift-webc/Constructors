@@ -27,7 +27,9 @@ public extension Site {
         public let audience: Audience
         /// Whether indexes list the page: `.unlisted` pages exist and are
         /// reachable but stay out of the sitemap and `llms.txt` and carry
-        /// `noindex` (pages reached from emails, previews).
+        /// `noindex` (pages reached from emails, previews). `.linked` pages
+        /// stay out of indexes too, but are public content: they keep their
+        /// Markdown.
         public let listing: Listing
         /// The file type of a file page (`.text(.html)`: `/contact.html`,
         /// the form existing sites keep); nil for a directory page
@@ -125,6 +127,10 @@ public extension Site {
         CaseIterable
     {
         case listed
+        /// Public content reached from the pages that cite it, too small to
+        /// be found on its own: out of the sitemap, `llms.txt` and search,
+        /// with its Markdown.
+        case linked
         case unlisted
     }
 
@@ -230,12 +236,28 @@ public extension Site.Declaring {
     }
 
     /// Whether indexes list `page`: both the site and the page are listed.
-    /// The one rule for the sitemap, `llms.txt`, the Markdown, `noindex`,
-    /// the menu and the diagnostics.
+    /// The one rule for the sitemap, `llms.txt`, `noindex`, the menu and
+    /// the diagnostics.
     static func isListed(
         _ page: Site.Page
     ) -> Bool {
         listing == .listed && page.listing == .listed
+    }
+
+    /// Whether `page` is projected as Markdown, on a site that does: every
+    /// page but the unlisted.
+    static func hasMarkdown(
+        _ page: Site.Page
+    ) -> Bool {
+        listing != .unlisted && page.listing != .unlisted
+    }
+
+    /// What indexes make of `page`: the stricter of the site's and its own.
+    static func effectiveListing(
+        of page: Site.Page
+    ) -> Site.Listing {
+        if isListed(page) { return .listed }
+        return hasMarkdown(page) ? .linked : .unlisted
     }
 
     static var canonicalBase: URL {

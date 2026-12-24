@@ -516,6 +516,23 @@ public extension Site.Profile {
         }
     }
 
+    /// Another organization a person belongs to, by its name and site.
+    struct Affiliation:
+        Sendable,
+        Equatable
+    {
+        public var name: String
+        public var site: URL
+
+        public init(
+            name: String,
+            site: URL
+        ) {
+            self.name = name
+            self.site = site
+        }
+    }
+
     struct Person:
         Sendable,
         Equatable
@@ -530,6 +547,8 @@ public extension Site.Profile {
         public var image: String?
         /// Professional profiles (`sameAs`).
         public var profiles: [URL]
+        /// Organizations of their own site the person belongs to.
+        public var affiliations: [Affiliation]
         public var provenance: Provenance
 
         public init(
@@ -540,8 +559,10 @@ public extension Site.Profile {
             bio: String? = nil,
             image: String? = nil,
             profiles: [URL] = [],
+            affiliations: [Affiliation] = [],
             _ provenance: Provenance
         ) {
+            self.affiliations = affiliations
             self.id = id
             self.name = name
             self.role = role

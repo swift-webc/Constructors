@@ -83,6 +83,13 @@ public extension Site.Profile {
                 description: person.bio,
                 image: person.image.map { absolute($0, base: root) },
                 worksFor: organization,
+                affiliation: person.affiliations.map {
+                    Organization(
+                        id: Self.organizationID(base: $0.site),
+                        name: $0.name,
+                        url: $0.site.absoluteString
+                    )
+                },
                 sameAs: person.profiles.map(\.absoluteString)
             )
         }

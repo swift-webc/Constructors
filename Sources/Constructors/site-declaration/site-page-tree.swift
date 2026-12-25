@@ -167,7 +167,10 @@ public extension Site.Declaring {
                     let addsMarkdown = derived.markdown != nil && hasMarkdown(page)
                     // breadcrumbs, lists and services from the declaration
                     let pageGraph = structuredData(for: page, navigation: navigation)?.rendered()
-                    guard addsOrganization || addsNoindex || addsMarkdown || pageGraph != nil else {
+                    let website = materialization.integration.head.flatMap {
+                        website(for: page, head: $0, written: output.head.structuredData)
+                    }?.rendered()
+                    guard addsOrganization || addsNoindex || addsMarkdown || pageGraph != nil || website != nil else {
                         return output
                     }
                     var head = output.head
@@ -179,6 +182,9 @@ public extension Site.Declaring {
                     }
                     if addsOrganization, let organization {
                         head.structuredData.insert(organization, at: 0)
+                    }
+                    if let website {
+                        head.structuredData.append(website)
                     }
                     if let pageGraph {
                         head.structuredData.append(pageGraph)

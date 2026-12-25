@@ -122,6 +122,24 @@ extension ConstructorsFlowSuite {
             }
 
             Step(
+                "a home page gets a WebSite from the head's name; one it wrote itself stays the only one"
+            ) {
+                let head = Site.Head(siteName: "Integrity Docs", language: "nl")
+                let made = try Expect.notNil(FixtureIntegrity.website(for: FixtureIntegrity.home, head: head, written: []), "website.made").rendered()
+                try Expect.true(made.contains(#""name":"Integrity Docs""#), "website.name")
+                try Expect.true(made.contains(#""url":"https://integrity.example/""#), "website.url")
+                try Expect.true(!made.contains("publisher"), "website.no-profile-no-publisher")
+                try Expect.true(FixtureIntegrity.website(for: FixtureIntegrity.sound, head: head, written: []) == nil, "website.home-only")
+
+                let tree = try FixtureIntegrity.tree(in: .public)
+                guard case .document(let document)? = tree.entries.first(where: { $0.path.rendered(asRootPath: false) == "index.html" })?.artifact else {
+                    try Expect.true(false, "website.home-present")
+                    return
+                }
+                try Expect.equal(document.render().components(separatedBy: #""@type":"WebSite""#).count, 2, "website.once")
+            }
+
+            Step(
                 "an address on our own network stops a public build, not a test build"
             ) {
                 do {

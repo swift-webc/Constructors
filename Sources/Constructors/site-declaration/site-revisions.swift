@@ -232,6 +232,14 @@ public extension Site {
             history(of: page).filter { $0.published != nil && $0.revision.notice == .public }
         }
 
+        /// What a public page may say about the site as a whole (a launch, a
+        /// new header), oldest first: live, and with a public notice.
+        public var siteNotices: [Entry] {
+            entries.filter {
+                $0.published != nil && $0.revision.notice == .public && $0.revision.targets.contains(.site)
+            }
+        }
+
         /// When `page` went live and last changed, from its live revisions,
         /// internal ones included: a date says nothing about the change.
         public func dates(

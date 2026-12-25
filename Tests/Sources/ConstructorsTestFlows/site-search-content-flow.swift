@@ -222,6 +222,13 @@ extension ConstructorsFlowSuite {
                 let pending = findings.filter { $0.rule == .revisionsPending }
                 try Expect.equal(pending.map(\.severity), [.notice], "revisions.pending-notice")
 
+                let site = Site.Revisions([
+                    .init([.site], .revised, "Shown", published: "2026-06-01", notice: .public),
+                    .init([.site], .revised, "Internal", published: "2026-06-01"),
+                    .init([.site], .revised, "Pending", notice: .public),
+                ])
+                try Expect.equal(site.siteNotices.map(\.revision.text), ["Shown"], "revisions.site-notices")
+
                 let wrong = Site.Revisions([
                     .init(FixtureRevised.offer, .revised, "Backwards", started: "2026-06-02", published: "2026-06-01"),
                     .init(FixtureSearchContent.careful, .revised, "Elsewhere", published: "2026-06-01"),

@@ -57,11 +57,18 @@ private enum FixtureSearchContent: Site.Declaring {
     }
 
     static func tree(
-        in environment: BuildEnvironment
+        in environment: BuildEnvironment,
+        dated day: Site.Profile.Day? = nil
     ) throws -> ArtifactTree {
-        try artifactTree(
+        var derived = Site.Derivations.none
+        if let day {
+            derived.sitemap = true
+            derived.dates = { _ in .init(modified: day) }
+        }
+        return try artifactTree(
             in: environment,
-            materialization: .init(paths: .standard, head: Site.Head(siteName: "Search", language: "nl"))
+            materialization: .init(paths: .standard, head: Site.Head(siteName: "Search", language: "nl")),
+            derived: derived
         ) { page, _ in
             PageRenderOutput(
                 document: HTMLDocument(attributes: .empty, head: [], body: body(page)),
@@ -125,6 +132,42 @@ extension ConstructorsFlowSuite {
                 try Expect.equal(problems(#""datePublished":"2026-05-01T10:00:00""#).count, 1, "forms.no-timezone")
                 try Expect.equal(problems(#""datePublished":"1 mei 2026""#).count, 1, "forms.not-iso")
                 try Expect.equal(problems(#""datePublished":"2026-13-01""#).count, 1, "forms.no-such-month")
+            }
+
+            Step(
+                "the sitemap gives declared dates, and only a wrong or missing one is a finding"
+            ) {
+                let page = Site.Page(FixtureSearchContent.self, path: ["careful"], title: "Careful", published: "2026-05-01", modified: "2026-05-02")
+                try Expect.equal(page.dates.last, "2026-05-02", "dates.last")
+                let sitemap = Site.DerivedText.sitemap([
+                    (url: "https://search.example/careful/", modified: page.dates.last),
+                    (url: "https://search.example/month/", modified: "2026-05"),
+                    (url: "https://search.example/undated/", modified: nil),
+                ])
+                try Expect.true(sitemap.contains("<lastmod>2026-05-02</lastmod>"), "dates.lastmod")
+                try Expect.equal(sitemap.components(separatedBy: "<lastmod>").count, 2, "dates.only-whole-days")
+
+                func problems(_ sitemap: String, _ marked: [String: String]) -> Int {
+                    FixtureSearchContent.sitemapDateProblems(sitemap, marked: marked).count
+                }
+                try Expect.equal(problems(sitemap, ["https://search.example/careful/": "2026-05-02"]), 0, "dates.agree")
+                try Expect.equal(problems(sitemap, ["https://search.example/careful/": "2026-05-03"]), 1, "dates.differ")
+                try Expect.equal(problems(sitemap, ["https://search.example/undated/": "2026-05-03"]), 1, "dates.missing")
+                func form(_ value: String) -> Int {
+                    problems("<url><loc>https://search.example/</loc><lastmod>\(value)</lastmod></url>", [:])
+                }
+                try Expect.equal(form("2026-05-02T09:00:00+02:00"), 0, "dates.time-with-zone")
+                try Expect.equal(form("2026-05-02T09:00:00"), 1, "dates.time-without-zone")
+                try Expect.equal(form("2 mei 2026"), 1, "dates.not-iso")
+
+                // a site's own source of dates reaches the built sitemap and
+                // is held against the page's markup
+                func findings(_ day: Site.Profile.Day) throws -> [String] {
+                    let tree = try FixtureSearchContent.tree(in: .public, dated: day)
+                    return FixtureSearchContent.evaluate(tree, in: .public).findings.filter { $0.rule == .sitemapDates }.map(\.message)
+                }
+                try Expect.equal(try findings("2026-05-02").filter { $0.contains("/careful/") }, [], "dates.site-agrees")
+                try Expect.equal(try findings("2026-05-09").filter { $0.contains("/careful/") }.count, 1, "dates.site-differs")
             }
 
             Step(

@@ -23,6 +23,9 @@ public extension Site {
         /// page, linked from its head and from `llms.txt`, and
         /// `llms-full.txt` beside `llms.txt` (unless `LLMs.full` is off).
         public var markdown: MarkdownProjection?
+        /// A page's dates, for the sitemap's `lastmod`: what the page
+        /// declares, unless the site reads them elsewhere (release notes).
+        public var dates: @Sendable (Site.Page) -> Site.Page.Dates = { $0.dates }
 
         /// How `llms.txt` is laid out.
         public struct LLMs:
@@ -131,7 +134,9 @@ public extension Site.Declaring {
         let writesSitemap = derivations.sitemap && environment.has(.indexed)
 
         if writesSitemap {
-            files.append((StandardPath(rawPath: "sitemap.xml"), Site.DerivedText.sitemap(listed.map(url))))
+            files.append((StandardPath(rawPath: "sitemap.xml"), Site.DerivedText.sitemap(
+                listed.map { (url($0), derivations.dates($0).last) }
+            )))
         }
 
         if derivations.robots {
@@ -179,13 +184,19 @@ public extension Site.Declaring {
 public extension Site {
     /// The text of each derived file, from plain values.
     enum DerivedText {
+        /// `lastmod` only for a page with a date to the day: Google reads it
+        /// when it is consistently right, so an unknown one is left out.
         public static func sitemap(
-            _ urls: [String]
+            _ pages: [(url: String, modified: Site.Profile.Day?)]
         ) -> String {
             var out = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
             out += "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n"
-            for url in urls {
-                out += "    <url>\n        <loc>\(escapeXML(url))</loc>\n    </url>\n"
+            for page in pages {
+                out += "    <url>\n        <loc>\(escapeXML(page.url))</loc>\n"
+                if let day = page.modified, day.precision == .day {
+                    out += "        <lastmod>\(day)</lastmod>\n"
+                }
+                out += "    </url>\n"
             }
             out += "</urlset>\n"
             return out

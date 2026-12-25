@@ -41,6 +41,9 @@ public extension Site {
         /// What the page should be found for, the primary term first: the
         /// term checks (title, h1, intro, one page per term) read them.
         public let terms: [String]
+        /// When the page was published and last changed, where it is known:
+        /// the sitemap's `lastmod` (`Site.Derivations.dates`).
+        public let dates: Dates
 
         public init(
             host: String,
@@ -51,7 +54,9 @@ public extension Site {
             listing: Listing = .listed,
             file filetype: AnyFileType? = nil,
             kind: Kind? = nil,
-            terms: [String] = []
+            terms: [String] = [],
+            published: Site.Profile.Day? = nil,
+            modified: Site.Profile.Day? = nil
         ) {
             self.host = host
             self.path = path
@@ -62,6 +67,7 @@ public extension Site {
             self.filetype = filetype
             self.kind = kind
             self.terms = terms
+            self.dates = Dates(published: published, modified: modified)
         }
 
         public init<Declared: Site.Declaring>(
@@ -73,7 +79,9 @@ public extension Site {
             listing: Listing = .listed,
             file filetype: AnyFileType? = nil,
             kind: Kind? = nil,
-            terms: [String] = []
+            terms: [String] = [],
+            published: Site.Profile.Day? = nil,
+            modified: Site.Profile.Day? = nil
         ) {
             self.init(
                 host: Declared.host,
@@ -84,7 +92,9 @@ public extension Site {
                 listing: listing,
                 file: filetype,
                 kind: kind,
-                terms: terms
+                terms: terms,
+                published: published,
+                modified: modified
             )
         }
 
@@ -149,6 +159,30 @@ public extension Site {
 }
 
 public extension Site.Page {
+    /// When a page's content was published and last changed in a way a
+    /// reader would notice. Never the build's date, and not moved by a check
+    /// that changed nothing: leave an unknown date out.
+    struct Dates:
+        Sendable,
+        Hashable
+    {
+        public var published: Site.Profile.Day?
+        public var modified: Site.Profile.Day?
+
+        public init(
+            published: Site.Profile.Day? = nil,
+            modified: Site.Profile.Day? = nil
+        ) {
+            self.published = published
+            self.modified = modified
+        }
+
+        /// The last change, or the publication when nothing changed since.
+        public var last: Site.Profile.Day? {
+            modified ?? published
+        }
+    }
+
     /// What sort of page it is.
     enum Kind:
         String,

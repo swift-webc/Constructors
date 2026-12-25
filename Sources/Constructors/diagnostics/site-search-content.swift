@@ -29,6 +29,8 @@ public extension Site.DiagnosticRule {
     /// A listed page that forbids its own snippet: out of AI features too.
     static let snippetAllowed: Self = "index.snippet_allowed"
     static let imageFilename: Self = "img.filename"
+    /// The sitemap's `lastmod` against the pages' own dates.
+    static let sitemapDates: Self = "index.sitemap_dates"
 
     /// The search content checks (2026-12-24), in report order.
     static let searchContent: [Self] = [
@@ -36,6 +38,9 @@ public extension Site.DiagnosticRule {
         .articleType, .schemaAuthor, .schemaAuthorLink, .schemaDates,
         .metaImage, .snippetAllowed, .imageFilename,
     ]
+
+    /// The search checks on the site as a whole (2026-12-25).
+    static let searchSite: [Self] = [.sitemapDates]
 
     /// Search content checks that only advise (notices).
     static let searchContentAdvisory: Set<Self> = [
@@ -54,6 +59,7 @@ public extension Site.DiagnosticRule {
         case .metaImage: return "Share and structured-data images are absolute URLs this build serves"
         case .snippetAllowed: return "Listed pages allow a snippet (needed for Google's results and AI features)"
         case .imageFilename: return "Image files have descriptive names (not image1.jpg)"
+        case .sitemapDates: return "The sitemap's lastmod is a valid date and the one the article's markup gives"
         default: return nil
         }
     }
@@ -336,6 +342,42 @@ extension Site.Declaring {
         }
         if let published = days["datePublished"], let modified = days["dateModified"], modified < published {
             out.append("dateModified \(modified) is before datePublished \(published)")
+        }
+        return out
+    }
+
+    /// The day an article's markup says it last changed.
+    static func markedDay(
+        _ nodes: [OrderedJSON]
+    ) -> String? {
+        nodes.filter { $0.types.contains(where: isArticle) }
+            .compactMap { ($0["dateModified"] ?? $0["datePublished"])?.scalarText }
+            .map { String($0.prefix(10)) }
+            .max()
+    }
+
+    /// What is wrong with a sitemap's `lastmod`s: their form, and where they
+    /// differ from `marked`, the days the pages' markup gives by URL.
+    @_spi(Testing)
+    public static func sitemapDateProblems(
+        _ sitemap: String,
+        marked: [String: String]
+    ) -> [String] {
+        let day = #"\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])"#
+        let time = #"T([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d+)?)?(Z|[+-]\d{2}:\d{2})"#
+        var out: [String] = []
+        for entry in matches(sitemap, #"(?s)<url>(.*?)</url>"#) {
+            guard let url = matches(entry, #"<loc>([^<]+)</loc>"#).first else { continue }
+            let own = marked[url]
+            guard let value = matches(entry, #"<lastmod>([^<]*)</lastmod>"#).first else {
+                if let own { out.append("\(url) has no lastmod, but its markup says \(own)") }
+                continue
+            }
+            if value.range(of: "^\(day)(\(time))?$", options: .regularExpression) == nil {
+                out.append("\(url): lastmod \"\(value)\" isn't a date, or has a time without a timezone")
+            } else if let own, own != value.prefix(10) {
+                out.append("\(url): lastmod \(value), but its markup says \(own)")
+            }
         }
         return out
     }

@@ -169,7 +169,7 @@ public extension Site.DiagnosticRule {
         .lcpImage, .lcpPriority, .clickDepth, .nearDuplicate, .similar, .imageDistortion,
         // 2026-12-18: the theme's vocabulary (text roles, section bands)
         .themeVocabulary,
-    ] + searchContent + conversion
+    ] + searchContent + searchSite + conversion
 
     /// Standards that only advise.
     static let advisory: Set<Self> = Set<Self>([
@@ -354,6 +354,8 @@ extension Site.Declaring {
         var sizedImages = false
 
         var metrics: [String: Site.PageMetrics] = [:]
+        // the day each article's markup says it changed, by URL
+        var markedDays: [String: String] = [:]
 
         for (href, sealed) in documents {
             guard let page = declared[href] else { continue }
@@ -464,6 +466,7 @@ extension Site.Declaring {
                 nodes += json.typedNodes
             }
             types = nodes.flatMap(\.types)
+            markedDays[base + href] = markedDay(nodes)
 
             // what Google needs per rich result, and what it can't show
             if !nodes.isEmpty {
@@ -929,6 +932,10 @@ extension Site.Declaring {
                 }
                 for extra in locations.subtracting(expected).sorted() {
                     report(.sitemapConsistency, nil, "\(extra) is in the sitemap but not a listed page")
+                }
+                applySite(.sitemapDates)
+                for problem in sitemapDateProblems(sitemap, marked: markedDays) {
+                    report(.sitemapDates, nil, problem)
                 }
             }
             if let robots, robots.contains("Disallow: /\n") || robots.hasSuffix("Disallow: /") {

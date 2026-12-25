@@ -65,6 +65,9 @@ public extension Site {
         public let targets: [Target]
         public let kind: Kind
         public let text: String
+        /// Why it changed, in its author's words: what prompted it. Leads
+        /// the change where it is shown as a post.
+        public let why: String?
         /// When work on it began: for our own changelog only.
         public let started: Site.Profile.Day?
         /// When it went live; nil is pending, unless its release is dated.
@@ -77,6 +80,7 @@ public extension Site {
             _ targets: [Target],
             _ kind: Kind,
             _ text: String,
+            why: String? = nil,
             started: Site.Profile.Day? = nil,
             published: Site.Profile.Day? = nil,
             notice: Notice = .internal,
@@ -85,6 +89,7 @@ public extension Site {
             self.targets = targets
             self.kind = kind
             self.text = text
+            self.why = why
             self.started = started
             self.published = published
             self.notice = notice
@@ -95,6 +100,7 @@ public extension Site {
             _ page: Site.Page,
             _ kind: Kind,
             _ text: String,
+            why: String? = nil,
             started: Site.Profile.Day? = nil,
             published: Site.Profile.Day? = nil,
             notice: Notice = .internal,
@@ -104,6 +110,7 @@ public extension Site {
                 [.page(page)],
                 kind,
                 text,
+                why: why,
                 started: started,
                 published: published,
                 notice: notice,

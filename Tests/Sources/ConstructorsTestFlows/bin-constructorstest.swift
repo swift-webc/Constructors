@@ -6,22 +6,12 @@ import TestFlows
 @main
 enum ConstructorsTestFlowMain {
     static func main() async {
-        await TestFlowCLI.run(
-            suite:
-                ConstructorsFlowSuite.self
-        )
+        await TestFlowCLI.run(ConstructorsFlowSuite.suite)
     }
 }
 
-enum ConstructorsFlowSuite:
-    TestFlowRegistry
-{
-    static let title =
-        "Constructors semantic flows"
-
-    static let flows:
-        [TestFlow] =
-    [
+enum ConstructorsFlowSuite {
+    static let suite = TestSuite("constructors", title: "Constructors semantic flows", tests: [
         logicalRouteResolution,
         siteRouteIngress,
         duplicateRouteResolution,
@@ -52,10 +42,10 @@ enum ConstructorsFlowSuite:
         siteConversion,
         siteSearchContent,
         siteIntegrity,
-    ]
+    ])
 
     static let logicalRouteResolution =
-        TestFlow(
+        Test(
             "logical-route-resolution",
             title:
                 "PageGraph resolves logical SiteRoute identity independently of filesystem output",
@@ -194,7 +184,7 @@ enum ConstructorsFlowSuite:
         }
 
     static let duplicateRouteResolution =
-        TestFlow(
+        Test(
             "duplicate-route-resolution",
             title:
                 "Duplicate route detection compares SiteRoute identity rather than serialized href text",
@@ -340,7 +330,7 @@ enum ConstructorsFlowSuite:
         }
 
     static let semanticReferenceResolution =
-        TestFlow(
+        Test(
             "semantic-reference-resolution",
             title:
                 "Site references retain source, destination, and logical route identity through resolution",
@@ -688,7 +678,7 @@ enum ConstructorsFlowSuite:
 
 
     static let siteProjection =
-        TestFlow(
+        Test(
             "site-projection",
             title:
                 "Projection decides environment-specific semantic existence without rendering or materialization",

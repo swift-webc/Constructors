@@ -106,7 +106,7 @@ private enum FixtureSearchContent: Site.Declaring {
 
 extension ConstructorsFlowSuite {
     static let siteSearchContent =
-        TestFlow(
+        Test(
             "site-search-content",
             title: "The search content checks find leftovers, wrong authors and dates, unserved images and blocked snippets, and only warn or advise",
             tags: ["constructors", "site", "diagnostics", "search"]

@@ -7,7 +7,7 @@ import Writers
 
 extension ConstructorsFlowSuite {
     static let artifactTreeSources =
-        TestFlow(
+        Test(
             "artifact-tree-sources",
             title:
                 "A source directory becomes assets and root files of the tree, served as they are",

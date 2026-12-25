@@ -87,7 +87,7 @@ private enum FixtureProfiled: Site.Declaring {
 
 extension ConstructorsFlowSuite {
     static let siteProfile =
-        TestFlow(
+        Test(
             "site-profile",
             title: "A site profile is declared once and projected into JSON-LD, facts.json and llms.txt by visibility",
             tags: [

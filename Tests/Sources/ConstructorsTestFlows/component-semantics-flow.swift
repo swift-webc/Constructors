@@ -8,7 +8,7 @@ import TestFlows
 
 extension ConstructorsFlowSuite {
     static let componentSemantics =
-        TestFlow(
+        Test(
             "component-semantics",
             title:
                 "Components retain terminal content, CSS/JS dependency identity, and site references until their owning semantic stages",

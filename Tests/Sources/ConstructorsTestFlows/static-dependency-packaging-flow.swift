@@ -6,7 +6,7 @@ import TestFlows
 
 extension ConstructorsFlowSuite {
     static let staticDependencyPackaging =
-        TestFlow(
+        Test(
             "static-dependency-packaging",
             title:
                 "Static dependency packaging establishes CSS artifact identity while preserving JavaScript semantics",

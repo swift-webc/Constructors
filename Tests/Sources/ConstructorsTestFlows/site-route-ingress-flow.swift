@@ -5,7 +5,7 @@ import TestFlows
 
 extension ConstructorsFlowSuite {
     static let siteRouteIngress =
-        TestFlow(
+        Test(
             "site-route-ingress",
             title:
                 "External path components parse into SiteRoute identity and address only pages that exist in one SiteProjection",

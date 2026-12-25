@@ -8,7 +8,7 @@ import TestFlows
 
 extension ConstructorsFlowSuite {
     static let staticDocumentDependencyIntegration =
-        TestFlow(
+        Test(
             "static-document-dependency-integration",
             title:
                 "Static dependency integration connects packaged resources to structural HTML before serialization",

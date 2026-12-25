@@ -57,7 +57,7 @@ private enum FixtureDiagnosed: Site.Declaring {
 
 extension ConstructorsFlowSuite {
     static let siteDiagnostics =
-        TestFlow(
+        Test(
             "site-diagnostics",
             title: "Site diagnostics find what a crawler would, deterministically, and errors fail the build",
             tags: ["constructors", "site", "diagnostics"]

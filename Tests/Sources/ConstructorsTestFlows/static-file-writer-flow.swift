@@ -5,7 +5,7 @@ import TestFlows
 
 extension ConstructorsFlowSuite {
     static let staticFileWriter =
-        TestFlow(
+        Test(
             "static-file-writer",
             title:
                 "Static filesystem delivery consumes only validated StandardPath plus serialized text payloads",

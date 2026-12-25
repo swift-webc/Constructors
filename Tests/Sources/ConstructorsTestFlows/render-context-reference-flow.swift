@@ -9,7 +9,7 @@ import TestFlows
 
 extension ConstructorsFlowSuite {
     static let renderContextReferenceLowering =
-        TestFlow(
+        Test(
             "render-context-reference-lowering",
             title:
                 "RenderContext lowers projection-proven semantic references without materialization",
@@ -253,7 +253,7 @@ extension ConstructorsFlowSuite {
 
 extension ConstructorsFlowSuite {
     static let renderResultModel =
-        TestFlow(
+        Test(
             "render-result-model",
             title:
                 "Rendering retains projected documents and resolved dependency identity without materialization",

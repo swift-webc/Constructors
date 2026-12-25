@@ -63,7 +63,7 @@ private enum FixtureNavigated: Site.Declaring {
 
 extension ConstructorsFlowSuite {
     static let siteNavigation =
-        TestFlow(
+        Test(
             "site-navigation",
             title: "Navigation is the projection of listed pages plus declared deltas, checked against the build",
             tags: ["constructors", "site", "navigation"]

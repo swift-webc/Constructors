@@ -111,7 +111,7 @@ private enum FixtureFiles: Site.Declaring {
 
 extension ConstructorsFlowSuite {
     static let siteDeclaration =
-        TestFlow(
+        Test(
             "site-declaration",
             title:
                 "Declared sites form page trees and resolve typed links within and across sites",
@@ -165,7 +165,7 @@ extension ConstructorsFlowSuite {
                       case .link(let first, _) = inlines[1],
                       case .link(let second, _) = inlines[3]
                 else {
-                    throw TestFlowAssertionFailure(label: "site.link.prose", message: "expected two links")
+                    throw TestAssertionFailure(label: "site.link.prose", message: "expected two links")
                 }
 
                 try Expect.equal(resolver.url(first), "/offer/consult/", "site.link.prose.same-site")

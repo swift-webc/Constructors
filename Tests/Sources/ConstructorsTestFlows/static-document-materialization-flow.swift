@@ -8,7 +8,7 @@ import TestFlows
 
 extension ConstructorsFlowSuite {
     static let staticDocumentMaterialization =
-        TestFlow(
+        Test(
             "static-document-materialization",
             title:
                 "Static document materialization establishes physical HTML document plans only after rendering",

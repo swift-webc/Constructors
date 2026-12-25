@@ -10,7 +10,7 @@ import TestFlows
 
 extension ConstructorsFlowSuite {
     static let staticEndToEndMaterialization =
-        TestFlow(
+        Test(
             "static-end-to-end-materialization",
             title:
                 "Static orchestration carries a projected rendered site through structural planning, packaging, integration, serialization, and real filesystem delivery",

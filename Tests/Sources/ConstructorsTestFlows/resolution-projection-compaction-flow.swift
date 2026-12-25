@@ -5,7 +5,7 @@ import TestFlows
 
 extension ConstructorsFlowSuite {
     static let resolutionProjectionCompaction =
-        TestFlow(
+        Test(
             "resolution-projection-compaction",
             title:
                 "Resolution produces reusable structural graph state and projection only strengthens that state",

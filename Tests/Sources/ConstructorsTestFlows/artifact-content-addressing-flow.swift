@@ -8,7 +8,7 @@ import TestFlows
 
 extension ConstructorsFlowSuite {
     static let artifactContentAddressing =
-        TestFlow(
+        Test(
             "artifact-content-addressing",
             title:
                 "Assets get content-addressed paths next to their plain ones, and HTML and CSS references follow",

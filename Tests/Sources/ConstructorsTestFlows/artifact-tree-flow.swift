@@ -8,7 +8,7 @@ import TestFlows
 
 extension ConstructorsFlowSuite {
     static let artifactTree =
-        TestFlow(
+        Test(
             "artifact-tree",
             title:
                 "The artifact tree plans paths from templates and derives every href from them",

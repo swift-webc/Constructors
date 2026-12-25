@@ -8,7 +8,7 @@ import TestFlows
 
 extension ConstructorsFlowSuite {
     static let staticTerminalSerialization =
-        TestFlow(
+        Test(
             "static-terminal-serialization",
             title:
                 "Terminal static serialization converts integrated HTML and packaged CSS into write-free text artifacts",

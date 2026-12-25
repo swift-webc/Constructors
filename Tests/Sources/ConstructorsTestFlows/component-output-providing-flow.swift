@@ -3,7 +3,7 @@ import TestFlows
 
 extension ConstructorsFlowSuite {
     static let componentOutputProviding =
-        TestFlow(
+        Test(
             "component-output-providing",
             title:
                 "Components can expose site-independent semantic output without legacy rendering or site lifecycle concerns",

@@ -83,7 +83,7 @@ private enum FixtureIntegrity: Site.Declaring {
 
 extension ConstructorsFlowSuite {
     static let siteIntegrity =
-        TestFlow(
+        Test(
             "site-integrity",
             title: "The integrity checks find double ids, dead references, source shown as text, split entities, menu-only pages and unmarked paid links",
             tags: ["constructors", "site", "diagnostics", "integrity"]

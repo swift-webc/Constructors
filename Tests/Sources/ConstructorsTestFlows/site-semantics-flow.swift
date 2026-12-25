@@ -5,7 +5,7 @@ import TestFlows
 
 extension ConstructorsFlowSuite {
     static let siteSemantics =
-        TestFlow(
+        Test(
             "site-semantics",
             title:
                 "DeclaredSite carries semantic relationships through Resolution and Projection before RenderContext lowers them",

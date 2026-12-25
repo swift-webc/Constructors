@@ -25,7 +25,7 @@ private func fixtureRoutedExport(
 }
 
 extension ConstructorsFlowSuite {
-    static let routedExportInvariants = TestFlow(
+    static let routedExportInvariants = Test(
         "routed-export-invariants",
         title: "Route-bearing declarations preserve required route identity through their legacy export projection",
         tags: ["constructors", "declaration", "invariant", "route"]

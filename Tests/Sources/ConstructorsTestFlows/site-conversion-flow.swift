@@ -122,7 +122,7 @@ private enum FixtureConversion: Site.Declaring {
 
 extension ConstructorsFlowSuite {
     static let siteConversion =
-        TestFlow(
+        Test(
             "site-conversion",
             title: "The conversion checks run on pages that ask the visitor to act, find what the guide warns about, and only warn or advise",
             tags: ["constructors", "site", "diagnostics", "conversion"]

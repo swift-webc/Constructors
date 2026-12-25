@@ -8,7 +8,7 @@ import TestFlows
 
 extension ConstructorsFlowSuite {
     static let renderOrchestration =
-        TestFlow(
+        Test(
             "render-orchestration",
             title:
                 "Caller-owned typed state drives single-page and whole-site rendering without entering Constructors state",

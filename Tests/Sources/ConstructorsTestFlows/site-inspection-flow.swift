@@ -73,7 +73,7 @@ private enum FixtureInspected: Site.Declaring {
 
 extension ConstructorsFlowSuite {
     static let siteInspection =
-        TestFlow(
+        Test(
             "site-inspection",
             title: "The inspector is in builds with .inspection only, reports pages and both builds' findings, and build.leak keeps it out",
             tags: ["constructors", "site", "inspection", "diagnostics"]

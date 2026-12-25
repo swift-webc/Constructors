@@ -261,6 +261,9 @@ public extension Site {
         /// unlisted, whatever the page says: a site behind sign-in, or one
         /// that is not public yet. Defaults to `.listed`.
         static var listing: Site.Listing { get }
+        /// What changed on its pages and when it went live: the pages'
+        /// dates, histories and news read it. Defaults to none.
+        static var revisions: Site.Revisions { get }
     }
 }
 

@@ -23,9 +23,10 @@ public extension Site {
         /// page, linked from its head and from `llms.txt`, and
         /// `llms-full.txt` beside `llms.txt` (unless `LLMs.full` is off).
         public var markdown: MarkdownProjection?
-        /// A page's dates, for the sitemap's `lastmod`: what the page
-        /// declares, unless the site reads them elsewhere (release notes).
-        public var dates: @Sendable (Site.Page) -> Site.Page.Dates = { $0.dates }
+        /// A page's dates, for the sitemap's `lastmod`, when the site keeps
+        /// its revisions elsewhere (release notes); nil reads the
+        /// declaration (`Site.Declaring.dates(of:)`).
+        public var dates: (@Sendable (Site.Page) -> Site.Page.Dates)?
 
         /// How `llms.txt` is laid out.
         public struct LLMs:
@@ -135,7 +136,7 @@ public extension Site.Declaring {
 
         if writesSitemap {
             files.append((StandardPath(rawPath: "sitemap.xml"), Site.DerivedText.sitemap(
-                listed.map { (url($0), derivations.dates($0).last) }
+                listed.map { (url($0), (derivations.dates?($0) ?? dates(of: $0)).last) }
             )))
         }
 

@@ -4,6 +4,32 @@ import HTML
 import Primitives
 import TestFlows
 
+/// A site with revisions: two live on their own, a live and a pending release.
+private enum FixtureRevised: Site.Declaring {
+    static let host = "revised.example"
+
+    static let home = Site.Page(FixtureRevised.self, path: [], title: "Home", published: "2022")
+    static let offer = Site.Page(FixtureRevised.self, path: ["offer"], title: "Offer")
+    static let next = Site.Page(FixtureRevised.self, path: ["next"], title: "Next")
+
+    static var pages: [Site.Page] { [home, offer, next] }
+
+    static let revisions = Site.Revisions(
+        [
+            .init([.topic(offer, "prices"), .page(home)], .revised, "Prices", started: "2026-06-01", published: "2026-06-10", notice: .public),
+            .init(offer, .expanded, "Packages", published: "2026-05-20"),
+        ],
+        releases: [
+            .init("launch", title: "Launch", published: "2026-05-01", [
+                .init(offer, .expanded, "The offer", started: "2026-04-01", notice: .public),
+            ]),
+            .init("next", title: "Next", published: nil, [
+                .init([.page(next), .page(offer)], .expanded, "A next page", started: "2026-07-01", notice: .public),
+            ]),
+        ]
+    )
+}
+
 /// A site with an article that breaks the search content checks and one that
 /// follows them.
 private enum FixtureSearchContent: Site.Declaring {
@@ -168,6 +194,39 @@ extension ConstructorsFlowSuite {
                 }
                 try Expect.equal(try findings("2026-05-02").filter { $0.contains("/careful/") }, [], "dates.site-agrees")
                 try Expect.equal(try findings("2026-05-09").filter { $0.contains("/careful/") }.count, 1, "dates.site-differs")
+            }
+
+            Step(
+                "revisions date the pages once live; only public, live ones may be shown"
+            ) {
+                let revisions = FixtureRevised.revisions
+                try Expect.equal(revisions.history(of: FixtureRevised.offer).map(\.revision.text), ["The offer", "Packages", "Prices", "A next page"], "revisions.order")
+                try Expect.equal(revisions.history(of: FixtureRevised.offer).map(\.kind), [.published, .expanded, .revised, .expanded], "revisions.first-is-publication")
+                try Expect.equal(revisions.notices(of: FixtureRevised.offer).map(\.revision.text), ["The offer", "Prices"], "revisions.no-internal-or-pending")
+                try Expect.equal(revisions.entries[2].topics(on: FixtureRevised.offer), ["prices"], "revisions.topics")
+
+                try Expect.equal(FixtureRevised.dates(of: FixtureRevised.offer), .init(published: "2026-05-01", modified: "2026-06-10"), "revisions.dates")
+                try Expect.equal(FixtureRevised.dates(of: FixtureRevised.home), .init(published: "2022", modified: "2026-06-10"), "revisions.declared-publication")
+                try Expect.equal(FixtureRevised.dates(of: FixtureRevised.next).last, nil, "revisions.pending-undated")
+
+                let tree = try FixtureRevised.artifactTree(in: .public, derived: .standard()) { page, _ in
+                    PageRenderOutput(document: HTMLDocument(attributes: .empty, head: [], body: [HTML.main { HTML.h1 { HTML.text(page.title) } }]))
+                }
+                let entry = try Expect.notNil(tree.entries.first { $0.path.rendered(asRootPath: false) == "sitemap.xml" }, "revisions.sitemap")
+                let sitemap = String(decoding: try tree.bytes(for: entry.key), as: UTF8.self)
+                try Expect.equal(sitemap.components(separatedBy: "<lastmod>2026-06-10</lastmod>").count, 3, "revisions.lastmod")
+                try Expect.true(sitemap.contains("<loc>https://revised.example/next/</loc>\n    </url>"), "revisions.no-lastmod-pending")
+
+                let findings = FixtureRevised.evaluate(tree, in: .public).findings
+                try Expect.equal(findings.filter { $0.rule == .revisionsValid }.count, 0, "revisions.valid")
+                let pending = findings.filter { $0.rule == .revisionsPending }
+                try Expect.equal(pending.map(\.severity), [.notice], "revisions.pending-notice")
+
+                let wrong = Site.Revisions([
+                    .init(FixtureRevised.offer, .revised, "Backwards", started: "2026-06-02", published: "2026-06-01"),
+                    .init(FixtureSearchContent.careful, .revised, "Elsewhere", published: "2026-06-01"),
+                ])
+                try Expect.equal(wrong.problems(pages: FixtureRevised.pages).count, 2, "revisions.problems")
             }
 
             Step(

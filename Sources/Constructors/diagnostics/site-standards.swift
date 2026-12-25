@@ -916,6 +916,19 @@ extension Site.Declaring {
             }
         }
 
+        // the site's revisions
+        if !revisions.isEmpty {
+            applySite(.revisionsValid)
+            applySite(.revisionsPending)
+            for problem in revisions.problems(pages: pages) {
+                report(.revisionsValid, nil, problem)
+            }
+            for entry in revisions.pending {
+                let places = entry.revision.targets.map { $0.page?.href ?? "the site" }.joined(separator: ", ")
+                report(.revisionsPending, nil, "not live yet: \"\(entry.revision.text)\" (\(places)\(entry.release.map { ", release \($0)" } ?? ""))")
+            }
+        }
+
         // the site: sitemap and robots against the declaration
         applySite(.sitemapConsistency)
         applySite(.robotsConsistency)

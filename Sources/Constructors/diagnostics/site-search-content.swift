@@ -31,6 +31,10 @@ public extension Site.DiagnosticRule {
     static let imageFilename: Self = "img.filename"
     /// The sitemap's `lastmod` against the pages' own dates.
     static let sitemapDates: Self = "index.sitemap_dates"
+    /// The site's revisions (`Site.Revisions`) hold together.
+    static let revisionsValid: Self = "revisions.valid"
+    /// Revisions that aren't live yet: what a launch still has to date.
+    static let revisionsPending: Self = "revisions.pending"
 
     /// The search content checks (2026-12-24), in report order.
     static let searchContent: [Self] = [
@@ -40,11 +44,11 @@ public extension Site.DiagnosticRule {
     ]
 
     /// The search checks on the site as a whole (2026-12-25).
-    static let searchSite: [Self] = [.sitemapDates]
+    static let searchSite: [Self] = [.sitemapDates, .revisionsValid, .revisionsPending]
 
     /// Search content checks that only advise (notices).
     static let searchContentAdvisory: Set<Self> = [
-        .bylineDate, .articleType, .schemaAuthorLink, .imageFilename,
+        .bylineDate, .articleType, .schemaAuthorLink, .imageFilename, .revisionsPending,
     ]
 
     /// What a search content rule checks, in one line; nil for other rules.
@@ -60,6 +64,8 @@ public extension Site.DiagnosticRule {
         case .snippetAllowed: return "Listed pages allow a snippet (needed for Google's results and AI features)"
         case .imageFilename: return "Image files have descriptive names (not image1.jpg)"
         case .sitemapDates: return "The sitemap's lastmod is a valid date and the one the article's markup gives"
+        case .revisionsValid: return "Revisions are about declared pages and aren't published before they started"
+        case .revisionsPending: return "Every revision has the date it went live"
         default: return nil
         }
     }

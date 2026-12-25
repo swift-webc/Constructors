@@ -142,8 +142,8 @@ extension ConstructorsFlowSuite {
                     .schemaRequired, .schemaRecommended, .schemaIneligible, .schemaNotVisible, .lcpImage, .lcpPriority, .imageDistortion, .nearDuplicate, .similar,
                     // need articles in JSON-LD, or images named in metadata
                     .bylineDate, .articleType, .schemaAuthor, .schemaAuthorLink, .schemaDates, .metaImage,
-                    // needs a sitemap
-                    .sitemapDates].contains($0)
+                    // need a sitemap, and revisions
+                    .sitemapDates, .revisionsValid, .revisionsPending].contains($0)
                     // the conversion checks run on pages of a converting kind: their own flow
                     || Site.DiagnosticRule.conversion.contains($0) || ran.contains($0) }, "standards.ran")
                 try Expect.true(evaluation.checks.first { $0.rule == .titleLength }?.pages.contains("/about/") == true, "standards.applied-pages")

@@ -142,6 +142,8 @@ extension ConstructorsFlowSuite {
                     .schemaRequired, .schemaRecommended, .schemaIneligible, .schemaNotVisible, .lcpImage, .lcpPriority, .imageDistortion, .nearDuplicate, .similar,
                     // need articles in JSON-LD, or images named in metadata
                     .bylineDate, .articleType, .schemaAuthor, .schemaAuthorLink, .schemaDates, .metaImage,
+                    // need JSON-LD, or paid links
+                    .entityConsistent, .sponsoredLink,
                     // need a sitemap, and revisions
                     .sitemapDates, .revisionsValid, .revisionsPending].contains($0)
                     // the conversion checks run on pages of a converting kind: their own flow

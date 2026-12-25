@@ -51,6 +51,7 @@ enum ConstructorsFlowSuite:
         siteInspection,
         siteConversion,
         siteSearchContent,
+        siteIntegrity,
     ]
 
     static let logicalRouteResolution =

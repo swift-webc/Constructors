@@ -145,6 +145,8 @@ struct BodyReading: Sendable {
     /// Paths of the root-relative links, in order, without query and
     /// fragment. One string: a site's pages hold hundreds of thousands.
     private var packedLinks = ""
+    /// Addresses only our own network or machine can open.
+    private(set) var internalAddresses: [String] = []
 
     init(
         _ nodes: HTMLFragment
@@ -168,6 +170,7 @@ struct BodyReading: Sendable {
         headings += other.headings
         hasInspector = hasInspector || other.hasInspector
         packedLinks += other.packedLinks
+        internalAddresses += other.internalAddresses
     }
 
     private mutating func read(
@@ -190,6 +193,11 @@ struct BodyReading: Sendable {
                 if !target.isEmpty {
                     packedLinks += target
                     packedLinks += "\n"
+                }
+            }
+            for name in InternalAddress.attributes {
+                if let value = element.attrs.value(for: name), InternalAddress.matches(value) {
+                    internalAddresses.append(value)
                 }
             }
             for child in element.children {

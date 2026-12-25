@@ -73,6 +73,7 @@ public extension Site {
                 if let a = was.metrics, let b = page.metrics {
                     if a.title != b.title { lines.append("title: \"\(a.title)\" → \"\(b.title)\"") }
                     if a.description != b.description { lines.append("description: \(a.descriptionLength) → \(b.descriptionLength) characters") }
+                    if let before = a.h1, before != b.h1 { lines.append("h1: \"\(before)\" → \"\(b.h1 ?? "")\"") }
                     if a.words != b.words { lines.append("words: \(a.words) → \(b.words) (\(b.words > a.words ? "+" : "")\(b.words - a.words))") }
                     let delta = b.pageBytes - a.pageBytes
                     if abs(delta) >= 20_000 { lines.append("loads: \(a.pageBytes / 1000) → \(b.pageBytes / 1000) KB") }
@@ -94,6 +95,33 @@ public extension Site {
                         let lost = Set(a.schemaTypes).subtracting(b.schemaTypes).sorted()
                         if !lost.isEmpty {
                             regress(.regressSchema, .warning, page.href, "structured data dropped: \(lost.joined(separator: ", "))")
+                        }
+                        // rewording is a change; losing the term it is
+                        // meant to be found by is a loss
+                        func lostTerm(_ before: String, _ after: String) -> String? {
+                            page.terms.first.flatMap { term in
+                                before.lowercased().contains(term.lowercased()) && !after.lowercased().contains(term.lowercased()) ? term : nil
+                            }
+                        }
+                        if let term = lostTerm(a.title, b.title) {
+                            regress(.regressTitle, .warning, page.href, "the title lost \"\(term)\": \"\(a.title)\" → \"\(b.title)\"")
+                        }
+                        if let before = a.h1, !before.isEmpty {
+                            let after = b.h1 ?? ""
+                            if after.isEmpty {
+                                regress(.regressHeading, .warning, page.href, "the h1 is gone: \"\(before)\"")
+                            } else if let term = lostTerm(before, after) {
+                                regress(.regressHeading, .warning, page.href, "the h1 lost \"\(term)\": \"\(before)\" → \"\(after)\"")
+                            }
+                        }
+                        if !a.description.isEmpty, b.description.isEmpty {
+                            regress(.regressDescription, .warning, page.href, "the meta description is gone")
+                        }
+                        if let before = a.canonical, before != b.canonical {
+                            regress(.regressCanonical, .warning, page.href, "canonical: \(before) → \(b.canonical ?? "none")")
+                        }
+                        if b.pageBytes - a.pageBytes >= 100_000, Double(b.pageBytes) >= Double(a.pageBytes) * 1.25 {
+                            regress(.regressWeight, .notice, page.href, "loads: \(a.pageBytes / 1000) → \(b.pageBytes / 1000) KB")
                         }
                     }
                 }
@@ -200,6 +228,11 @@ public extension Site.DiagnosticRule {
     static let regressNoindex: Self = "regress.noindex"
     static let regressWords: Self = "regress.words"
     static let regressSchema: Self = "regress.schema"
+    static let regressTitle: Self = "regress.title"
+    static let regressHeading: Self = "regress.h1"
+    static let regressDescription: Self = "regress.description"
+    static let regressCanonical: Self = "regress.canonical"
+    static let regressWeight: Self = "regress.weight"
 }
 
 public extension Site.BuildReport {

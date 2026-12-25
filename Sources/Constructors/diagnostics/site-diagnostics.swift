@@ -98,6 +98,9 @@ public extension Site {
         /// The inspector (`/_build/`, its panel) in a build without
         /// `.inspection`: it would show hidden pages to the public.
         public static let buildLeak: Self = "build.leak"
+        /// An indexed build of a public site that names an address only our
+        /// network or machine can open (`https://….lan`, `/Users/…`).
+        public static let internalHost: Self = "build.internal_host"
     }
 
     /// Per-site diagnostics settings: severities that differ from the
@@ -162,6 +165,7 @@ public extension Site {
             .navigationInvalid: .error,
             .navigationStale: .notice,
             .buildLeak: .error,
+            .internalHost: .error,
         ]
 
         /// Whether this site made any standard an error in `environment`'s
@@ -211,6 +215,7 @@ public extension Site.DiagnosticRule {
     /// passes or fails (the inspector counts passes against these).
     static let catalog: [Self] = [
         .buildLeak,
+        .internalHost,
         .unreachableInBuild,
         .brokenLink,
         .redirectedLink,
@@ -230,6 +235,7 @@ public extension Site.DiagnosticRule {
     var explanation: String {
         switch self {
         case .buildLeak: return "The inspector stays out of builds without .inspection"
+        case .internalHost: return "No public page names an address on our own network or machine"
         case .unreachableInBuild: return "No link points at a declared page this build leaves out"
         case .brokenLink: return "Every link to this site reaches something the build serves"
         case .redirectedLink: return "Links use a page's canonical spelling (no redirect)"
@@ -303,7 +309,12 @@ public extension Site.DiagnosticRule {
         case .regressNoindex: return "No listed page turns noindex between builds"
         case .regressWords: return "No page loses a third of its text between builds"
         case .regressSchema: return "No page loses structured data between builds"
-        default: return searchContentExplanation ?? conversionExplanation ?? rawValue
+        case .regressTitle: return "No title loses the page's primary term between builds"
+        case .regressHeading: return "No h1 disappears or loses the page's primary term between builds"
+        case .regressDescription: return "No meta description disappears between builds"
+        case .regressCanonical: return "No page changes its canonical URL between builds"
+        case .regressWeight: return "No page loads a quarter more between builds"
+        default: return integrityExplanation ?? searchContentExplanation ?? conversionExplanation ?? rawValue
         }
     }
 }
@@ -424,10 +435,23 @@ public extension Site.Declaring {
         // content and links
         var inbound: [String: Int] = [:]
         var inspectorPages: [String] = []
+        // a site on our own network may name its neighbours
+        let isPublic = environment.has(.indexed) && !host.hasSuffix(".lan")
         for (href, document) in documents {
             let body = BodyReading(document.body)
             if body.hasInspector {
                 inspectorPages.append(href)
+            }
+
+            if isPublic {
+                apply(.internalHost, href)
+                var addresses = body.internalAddresses
+                for element in HTMLWalk.elements(document.head) {
+                    addresses += InternalAddress.attributes.compactMap { element.attrs.value(for: $0) }.filter(InternalAddress.matches)
+                }
+                for address in Set(addresses).sorted() {
+                    report(.internalHost, href, "names \(address)")
+                }
             }
 
             let headings = body.headings

@@ -85,6 +85,21 @@ public extension Site {
         public let schemaTypes: [String]
         /// Links to follow from the home page (nil: no path).
         public var clickDepth: Int? = nil
+        // Optional from here: reports kept from before 2026-12-25 lack them.
+        public var h1: String? = nil
+        public var canonical: String? = nil
+        /// Elements in the rendered page.
+        public var elements: Int? = nil
+        /// CSS, scripts (JSON-LD included) and SVG written into the page.
+        public var inlineStyleBytes: Int? = nil
+        public var inlineScriptBytes: Int? = nil
+        public var inlineSVGBytes: Int? = nil
+        /// Visible text as a share of the HTML's bytes.
+        public var textShare: Double? = nil
+        /// Pages that link here, and those that do from their content
+        /// rather than from a header, footer or menu.
+        public var inlinks: Int? = nil
+        public var contentInlinks: Int? = nil
     }
 }
 
@@ -169,7 +184,7 @@ public extension Site.DiagnosticRule {
         .lcpImage, .lcpPriority, .clickDepth, .nearDuplicate, .similar, .imageDistortion,
         // 2026-12-18: the theme's vocabulary (text roles, section bands)
         .themeVocabulary,
-    ] + searchContent + searchSite + conversion
+    ] + integrity + searchContent + searchSite + conversion
 
     /// Standards that only advise.
     static let advisory: Set<Self> = Set<Self>([
@@ -178,7 +193,7 @@ public extension Site.DiagnosticRule {
         .schemaOrganization, .schemaBreadcrumb, .assetSize,
         .declared, .termHeading, .termIntro, .schemaExpected,
         .schemaRecommended, .lcpPriority, .similar,
-    ]).union(searchContentAdvisory).union(conversionAdvisory)
+    ]).union(integrityAdvisory).union(searchContentAdvisory).union(conversionAdvisory)
 }
 
 // MARK: - Thresholds and lists
@@ -215,6 +230,10 @@ public extension Site {
         /// The share of the shorter page found in another that makes it a
         /// near-duplicate (a city page inside a service page).
         public var contained: Double
+        /// Links the site is paid for (`/naar/<product>`), by path or address;
+        /// and parts of an address that only affiliate links have.
+        public var paidLinks: Set<String>
+        public var paidMarkers: [String]
         /// The conversion checks' limits and lists (site-conversion.swift).
         public var conversion: ConversionThresholds
 
@@ -234,6 +253,8 @@ public extension Site {
             nearDuplicate: Double = 0.9,
             similar: Double = 0.7,
             contained: Double = 0.8,
+            paidLinks: Set<String> = [],
+            paidMarkers: [String] = Thresholds.defaultPaidMarkers,
             conversion: ConversionThresholds = .standard
         ) {
             self.titleLength = titleLength
@@ -251,6 +272,8 @@ public extension Site {
             self.nearDuplicate = nearDuplicate
             self.similar = similar
             self.contained = contained
+            self.paidLinks = paidLinks
+            self.paidMarkers = paidMarkers
             self.conversion = conversion
         }
 
@@ -334,13 +357,17 @@ extension Site.Declaring {
         // anchor targets from the rendered pages: some nodes only produce
         // their markup (and ids) when rendered
         var idsByURL: [String: Set<String>] = [:]
+        // ids, references and inline sizes, from the same rendering
+        var markup: [String: MarkupReading] = [:]
         // the CSS a page carries inline, with the stylesheets below
         var styles: [String] = []
         for (href, document) in documents {
             let bytes = (try? entryByURL[href].map { try tree.uncachedBytes($0) }) ?? Data(document.render().utf8)
             sizes[href] = bytes.count
             let html = String(decoding: bytes, as: UTF8.self)
-            idsByURL[href] = Set(matches(html, #"\s(?:id|name)="([^"]+)""#))
+            let ids = Set(matches(html, #"\s(?:id|name)="([^"]+)""#))
+            idsByURL[href] = ids
+            markup[href] = MarkupReading(html, ids: ids)
             styles += matches(html, #"<style[^>]*>([\s\S]*?)</style>"#)
         }
 
@@ -348,6 +375,10 @@ extension Site.Declaring {
 
         // links between pages, for click depth
         var links: [String: Set<String>] = [:]
+        // the pages that link to each page from their content
+        var contentInbound: [String: Set<String>] = [:]
+        // the JSON-LD entities of all pages, by @id
+        var entities = EntityLedger()
         // 5-word runs of each listed page's main text, for duplicates
         var shingles: [String: Set<Int>] = [:]
         // whether a page shows an image with width and height attributes
@@ -467,6 +498,7 @@ extension Site.Declaring {
             }
             types = nodes.flatMap(\.types)
             markedDays[base + href] = markedDay(nodes)
+            entities.add(nodes, on: href)
 
             // what Google needs per rich result, and what it can't show
             if !nodes.isEmpty {
@@ -502,6 +534,15 @@ extension Site.Declaring {
                 apply(.schemaOrganization, href)
                 if !types.contains(where: { $0.contains("Organization") || $0.contains("LocalBusiness") || $0.contains("ProfessionalService") }) {
                     report(.schemaOrganization, href, "no Organization or LocalBusiness on the home page")
+                }
+            }
+            if isListed, page.path.isEmpty {
+                apply(.schemaWebsite, href)
+                let sites = nodes.filter { $0.types.contains("WebSite") }
+                if sites.isEmpty {
+                    report(.schemaWebsite, href, "no WebSite on the home page")
+                } else if !sites.contains(where: { $0["name"]?.scalarText != nil && $0["url"]?.scalarText != nil }) {
+                    report(.schemaWebsite, href, "the WebSite has no name or no url")
                 }
             }
             if isListed, navigation.trail(to: page).count >= 2 {
@@ -662,7 +703,26 @@ extension Site.Declaring {
                 }
             }
 
+            // the markup: ids, references, text that shows its source
+            apply(.duplicateID, href)
+            apply(.danglingReference, href)
+            apply(.unrendered, href)
+            let reading = markup[href]
+            if let duplicates = reading?.duplicateIDs, !duplicates.isEmpty {
+                report(.duplicateID, href, "\(duplicates.count) id\(duplicates.count == 1 ? "" : "s") on more than one element: \(duplicates.prefix(4).joined(separator: ", "))")
+            }
+            if let dangling = reading?.dangling, !dangling.isEmpty {
+                report(.danglingReference, href, "no element for \(dangling.prefix(4).joined(separator: ", "))")
+            }
+            let unrendered = unrenderedText(document.body)
+            if !unrendered.isEmpty {
+                report(.unrendered, href, "shown as text: \(unrendered.prefix(4).joined(separator: " · "))")
+            }
+
             // links
+            var insecureLinks: [String] = []
+            var paid = 0
+            var unmarked: [String] = []
             var outgoing = 0
             var reportedFragments: Set<String> = []
             for located in body where located.element.tag == .a {
@@ -687,6 +747,29 @@ extension Site.Declaring {
                 if local(raw), strip(raw) != href, !strip(raw).isEmpty {
                     outgoing += 1
                     links[href, default: []].insert(strip(raw))
+                    if !located.chrome, !located.hidden {
+                        contentInbound[strip(raw), default: []].insert(href)
+                    }
+                }
+                if raw.hasPrefix("http://") {
+                    insecureLinks.append(raw)
+                }
+                if isPaid(raw, thresholds: thresholds) {
+                    paid += 1
+                    let relations = (located.element.attrs.value(for: "rel") ?? "").lowercased().split(separator: " ")
+                    if !relations.contains("sponsored"), !relations.contains("nofollow") {
+                        unmarked.append(raw)
+                    }
+                }
+            }
+            apply(.externalInsecure, href)
+            if !insecureLinks.isEmpty {
+                report(.externalInsecure, href, "\(insecureLinks.count) link\(insecureLinks.count == 1 ? "" : "s") over http: \(insecureLinks.prefix(3).map(shortURL).joined(separator: ", "))")
+            }
+            if paid > 0 {
+                apply(.sponsoredLink, href)
+                if !unmarked.isEmpty {
+                    report(.sponsoredLink, href, "\(unmarked.count) of \(paid) paid links without rel=\"sponsored\": \(unmarked.prefix(3).map(shortURL).joined(separator: ", "))")
                 }
             }
             apply(.fragment, href)
@@ -835,8 +918,37 @@ extension Site.Declaring {
                 descriptionLength: description.count,
                 htmlBytes: htmlBytes,
                 pageBytes: pageBytes,
-                schemaTypes: Array(Set(types)).sorted()
+                schemaTypes: Array(Set(types)).sorted(),
+                h1: shown.first { $0.element.tag == .h1 }.map { HTMLWalk.text($0.element.children) },
+                canonical: canonical,
+                elements: reading?.elements,
+                inlineStyleBytes: reading?.inlineStyleBytes,
+                inlineScriptBytes: reading?.inlineScriptBytes,
+                inlineSVGBytes: reading?.inlineSVGBytes,
+                textShare: htmlBytes == 0 ? nil : (Double(visibleText(body).utf8.count) / Double(htmlBytes) * 1000).rounded() / 1000
             )
+        }
+
+        // pages that only menus and footers link to; one that nothing links
+        // to is graph.orphan's
+        for href in metrics.keys.sorted() {
+            let all = inbound[href, default: 0]
+            let content = contentInbound[href]?.count ?? 0
+            metrics[href]?.inlinks = all
+            metrics[href]?.contentInlinks = content
+            guard listed.contains(href), href != "/" else { continue }
+            apply(.chromeOnly, href)
+            if all > 0, content == 0 {
+                report(.chromeOnly, href, "\(all) page\(all == 1 ? "" : "s") link\(all == 1 ? "s" : "") here, none from its content")
+            }
+        }
+
+        // one @id, one entity
+        if !entities.isEmpty {
+            applySite(.entityConsistent)
+            for problem in entities.problems(base: base) {
+                report(.entityConsistent, nil, problem)
+            }
         }
 
         // one page per primary term

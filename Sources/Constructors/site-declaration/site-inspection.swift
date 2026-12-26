@@ -108,17 +108,23 @@ public extension Site {
         /// Served as `/_build/inspector.js` and loaded deferred, when set
         /// (copy buttons and the like).
         public var script: String?
+        /// Inline at the end of every inspected page's head, before the
+        /// page's own scripts run, when set: what has to be in place early
+        /// (catching runtime errors, watching events).
+        public var earlyScript: String?
 
         public init(
             panel: @escaping @Sendable (Site.BuildReport, Site.Page) -> [any HTMLNode],
             page: @escaping @Sendable (Site.BuildReport) -> HTMLDocument,
             stylesheet: CSSStyleSheet,
-            script: String? = nil
+            script: String? = nil,
+            earlyScript: String? = nil
         ) {
             self.panel = panel
             self.page = page
             self.stylesheet = stylesheet
             self.script = script
+            self.earlyScript = earlyScript
         }
 
         /// Where the inspector's files live.
@@ -271,6 +277,9 @@ public extension Site.Declaring {
 
             var inspected = document
             inspected.head.append(HTML.link(.stylesheet(href: Site.Inspection.stylesheetHref)))
+            if let early = inspection.earlyScript {
+                inspected.head.append(HTML.scriptInline(early))
+            }
             if inspection.script != nil {
                 inspected.head.append(HTML.script(src: Site.Inspection.scriptHref, .bool("defer", true)))
             }

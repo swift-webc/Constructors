@@ -55,6 +55,44 @@ private enum FixtureDiagnosed: Site.Declaring {
     }
 }
 
+/// An editor's note, inside an element, on the page `noted` names.
+private enum FixtureNoted: Site.Declaring {
+    struct Note: UnpublishedNode {
+        let pending: String
+
+        func render(options: HTMLRenderOptions, indent: Int) -> String {
+            "<p \(UnpublishedMark.attribute)>\(pending)</p>"
+        }
+    }
+
+    static let host = "noted.example"
+    static let home = Site.Page(FixtureNoted.self, path: [], title: "Home", summary: "The home")
+    static let draft = Site.Page(FixtureNoted.self, path: ["draft"], title: "Draft", summary: "Internal", audience: .internal)
+
+    static var pages: [Site.Page] {
+        [home, draft]
+    }
+
+    static func tree(
+        in environment: BuildEnvironment,
+        noted: Site.Page,
+        raw: Bool = false
+    ) throws -> ArtifactTree {
+        try artifactTree(
+            in: environment,
+            materialization: .init(paths: .standard, head: Site.Head(siteName: "Noted", language: "en")),
+            diagnostics: .default
+        ) { page, _ in
+            let note = Note(pending: "rewrite the example")
+            let notes: [any HTMLNode] = page.href != noted.href ? [] : [HTML.div { raw ? HTML.raw([note].snippet()) : note }]
+            return PageRenderOutput(
+                document: HTMLDocument(attributes: .empty, head: [], body: [HTML.h1 { HTML.text(page.title) }] + notes),
+                head: DocumentHead(description: page.summary)
+            )
+        }
+    }
+}
+
 extension ConstructorsFlowSuite {
     static let siteDiagnostics =
         Test(
@@ -101,6 +139,24 @@ extension ConstructorsFlowSuite {
                 try Expect.equal(notices.count, 1, "diagnostics.script-only.count")
                 try Expect.equal(notices.first?.severity, .notice, "diagnostics.script-only.notice")
                 try Expect.true(notices.first?.message.hasPrefix("/assets/images/late.png") == true, "diagnostics.script-only.path")
+            }
+
+            Step(
+                "an editor's note fails the public build, by its type or in raw markup, and shows in the others"
+            ) {
+                for raw in [false, true] {
+                    do {
+                        _ = try FixtureNoted.tree(in: .public, noted: FixtureNoted.home, raw: raw)
+                        try Expect.true(false, "diagnostics.note-fails raw:\(raw)")
+                    } catch let failure as Site.DiagnosticsFailure {
+                        let notes = failure.findings.filter { $0.rule == .unpublishedNode }
+                        try Expect.equal(notes.map(\.page), ["/"], "diagnostics.note-page raw:\(raw)")
+                        try Expect.true(raw || notes.first?.message.contains("rewrite the example") == true, "diagnostics.note-message")
+                    }
+                    _ = try FixtureNoted.tree(in: .test, noted: FixtureNoted.home, raw: raw)
+                    // on an internal page the public build has nothing to refuse
+                    _ = try FixtureNoted.tree(in: .public, noted: FixtureNoted.draft, raw: raw)
+                }
             }
 
             Step(

@@ -147,6 +147,8 @@ struct BodyReading: Sendable {
     private var packedLinks = ""
     /// Addresses only our own network or machine can open.
     private(set) var internalAddresses: [String] = []
+    /// What the page's `UnpublishedNode`s say is still open.
+    private(set) var pending: [String] = []
 
     init(
         _ nodes: HTMLFragment
@@ -171,11 +173,19 @@ struct BodyReading: Sendable {
         hasInspector = hasInspector || other.hasInspector
         packedLinks += other.packedLinks
         internalAddresses += other.internalAddresses
+        pending += other.pending
     }
 
     private mutating func read(
         _ node: any HTMLNode
     ) {
+        if let unpublished = node as? any UnpublishedNode {
+            pending.append(unpublished.pending)
+            return
+        }
+        if let raw = node as? HTMLRaw, raw.html.contains(UnpublishedMark.attribute) {
+            pending.append("a note written into raw markup")
+        }
         // the inspector's panel is not the page's content or its links
         if let element = node as? HTMLElement {
             if element.attrs.value(for: Site.Inspection.marker) != nil {

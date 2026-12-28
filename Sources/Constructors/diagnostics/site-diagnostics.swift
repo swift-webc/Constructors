@@ -101,6 +101,9 @@ public extension Site {
         /// An indexed build of a public site that names an address only our
         /// network or machine can open (`https://….lan`, `/Users/…`).
         public static let internalHost: Self = "build.internal_host"
+        /// An indexed build with an `UnpublishedNode` on a page: an editor's
+        /// note or an open question the public would read.
+        public static let unpublishedNode: Self = "build.unpublished_node"
     }
 
     /// Per-site diagnostics settings: severities that differ from the
@@ -166,6 +169,7 @@ public extension Site {
             .navigationStale: .notice,
             .buildLeak: .error,
             .internalHost: .error,
+            .unpublishedNode: .error,
         ]
 
         /// Whether this site made any standard an error in `environment`'s
@@ -216,6 +220,7 @@ public extension Site.DiagnosticRule {
     static let catalog: [Self] = [
         .buildLeak,
         .internalHost,
+        .unpublishedNode,
         .unreachableInBuild,
         .brokenLink,
         .redirectedLink,
@@ -236,6 +241,7 @@ public extension Site.DiagnosticRule {
         switch self {
         case .buildLeak: return "The inspector stays out of builds without .inspection"
         case .internalHost: return "No public page names an address on our own network or machine"
+        case .unpublishedNode: return "No public page carries an editor's note"
         case .unreachableInBuild: return "No link points at a declared page this build leaves out"
         case .brokenLink: return "Every link to this site reaches something the build serves"
         case .redirectedLink: return "Links use a page's canonical spelling (no redirect)"
@@ -451,6 +457,14 @@ public extension Site.Declaring {
                 }
                 for address in Set(addresses).sorted() {
                     report(.internalHost, href, "names \(address)")
+                }
+            }
+
+            // on any host: an indexed build is one people get
+            if environment.has(.indexed) {
+                apply(.unpublishedNode, href)
+                for note in body.pending {
+                    report(.unpublishedNode, href, "still open: \(note)")
                 }
             }
 
